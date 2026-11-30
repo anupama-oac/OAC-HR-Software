@@ -102,7 +102,9 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
   isEditMode: boolean = false;
   originalLeaveTypes: LeaveType[] = [];
   roleName: string = '';
-  employeeStat: boolean = false;
+  employeeStat: boolean = true;
+  loggedInUserId: number | null = null;
+  loggedInUserName: string = '';
   userLeaves: UserLeave[] = [];
   users: User[] = [];
   leaveTypes: any[] = [];
@@ -134,9 +136,10 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
 
   search(event: Event): void {
     this.filterValue = (event.target as HTMLInputElement).value.trim().replace(/\s+/g, '').toLowerCase();
-    this.filteredOptions = this.users.filter(option =>
-      option.name.replace(/\s+/g, '').toLowerCase().includes(this.filterValue) ||
-      option.empNo.toString().replace(/\s+/g, '').toLowerCase().includes(this.filterValue)
+    const userList: User[] = Array.isArray(this.users) ? this.users : [];
+    this.filteredOptions = userList.filter(option =>
+      (option.name || '').replace(/\s+/g, '').toLowerCase().includes(this.filterValue) ||
+      (option.empNo ? option.empNo.toString() : '').replace(/\s+/g, '').toLowerCase().includes(this.filterValue)
     );
   }
 
@@ -145,11 +148,44 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
     if (token) {
       try {
         const user = JSON.parse(token);
-        const roleId = user.role;
-        this.getRoleById(roleId, user.id);
+        console.log(user);
+        
+        this.loggedInUserId = user.id;
+        this.loggedInUserName = user.name || '';
+        const dLower = (user.designationName || '').toLowerCase().trim();
+        const isAdmin = Boolean(
+          user.isSuperAdmin ||
+          dLower.includes('super admin') ||
+          dLower.includes('super administrator') ||
+          dLower.includes('hr & administration manager') ||
+          dLower.includes('hr & admin manager') ||
+          dLower === 'hr admin'
+        );
+        console.log(isAdmin);
+        
+        if (!isAdmin) {
+          // Regular employee applying for leave: automatically select logged-in employee
+          this.employeeStat = true;
+          this.roleName = 'Employee';
+          this.leaveRequestForm.patchValue({
+            userId: user.id,
+            userName: user.name
+          });
+          this.leaveRequestForm.get('status')?.setValue('Requested');
+          this.checkProbationStatus(user.id);
+        } else {
+          // Admin / HR
+          this.employeeStat = false;
+          this.roleName = 'Super Admin';
+          this.leaveRequestForm.get('status')?.setValue('AdminApproved');
+          this.getUsers();
+        }
       } catch (e) {
         console.error('Error parsing token', e);
+        this.employeeStat = true;
       }
+    } else {
+      this.employeeStat = true;
     }
 
     const leaveId = this.route.snapshot.params['id'];
@@ -173,8 +209,8 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
     if (token) {
       try {
         const u = JSON.parse(token);
-        const d = (u.designationName || u.roleName || '').toLowerCase().trim();
-        if (u.isSuperAdmin || d.includes('hr & administration manager') || d.includes('hr & admin manager') || d.includes('super admin')) {
+        const d = (u.designationName || '').toLowerCase().trim();
+        if (u.isSuperAdmin || d.includes('hr & administration manager') || d.includes('hr & admin manager') || d.includes('super admin') || d === 'hr admin') {
           isSuperAdminDesignation = true;
         }
       } catch (e) {}
@@ -192,7 +228,7 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
     this.userSub = this.userService.getUserById(userId).subscribe({
       next: (userRes: any) => {
         const desig = (userRes?.userPosition?.designation?.designationName || '').toLowerCase().trim();
-        if (desig.includes('hr & administration manager') || desig.includes('hr & admin manager') || desig.includes('super admin')) {
+        if (desig.includes('hr & administration manager') || desig.includes('hr & admin manager') || desig.includes('super admin') || desig.includes('hr admin')) {
           this.roleName = 'Super Admin';
           this.employeeStat = false;
           this.getUsers();
@@ -208,16 +244,36 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
   }
 
   private fetchRole(id: number, userId: number): void {
-    this.roleSub = this.roleService.getRoleById(id).subscribe((res: Role) => {
-      this.roleName = res.abbreviation;
-      if (this.roleName !== 'HR Admin' && this.roleName !== 'Super Admin') {
+    this.roleSub?.unsubscribe();
+    this.roleSub = this.roleService.getRoleById(id).subscribe({
+      next: (res: Role) => {
+        console.log(res);
+        
+        const rName = (res.roleName || res.abbreviation || '').toLowerCase().trim();
+        const isAdmin = rName.includes('super admin') || rName.includes('hr admin') || rName.includes('administrator') || rName.includes('hr & admin');
+        if (!isAdmin) {
+          this.employeeStat = true;
+          this.checkProbationStatus(userId);
+          this.leaveRequestForm.get('userId')?.setValue(userId);
+          if (this.loggedInUserName) {
+            this.leaveRequestForm.get('userName')?.setValue(this.loggedInUserName);
+          }
+          this.leaveRequestForm.get('status')?.setValue('Requested');
+        } else {
+          this.getUsers();
+          this.employeeStat = false;
+          this.leaveRequestForm.get('status')?.setValue('AdminApproved');
+        }
+      },
+      error: () => {
+        // Fallback to employee mode
         this.employeeStat = true;
         this.checkProbationStatus(userId);
         this.leaveRequestForm.get('userId')?.setValue(userId);
+        if (this.loggedInUserName) {
+          this.leaveRequestForm.get('userName')?.setValue(this.loggedInUserName);
+        }
         this.leaveRequestForm.get('status')?.setValue('Requested');
-      } else {
-        this.getUsers();
-        this.leaveRequestForm.get('status')?.setValue('AdminApproved');
       }
     });
   }
@@ -261,9 +317,16 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
   }
 
   getUsers(): void {
-    this.userSub = this.userService.getUser().subscribe(res => {
-      this.users = res || [];
-      this.filteredOptions = this.users;
+    this.userSub = this.userService.getUser('', 1, 1000).subscribe({
+      next: (res: any) => {
+        const userList: User[] = Array.isArray(res) ? res : (res?.items || []);
+        this.users = userList;
+        this.filteredOptions = userList;
+      },
+      error: () => {
+        this.users = [];
+        this.filteredOptions = [];
+      }
     });
   }
 

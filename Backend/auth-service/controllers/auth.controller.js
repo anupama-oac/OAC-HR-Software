@@ -41,7 +41,8 @@ exports.Login = async (req, res) => {
         ]
       }
     });
-
+    console.log(user, "1111111111111111");
+    
     if (!user) {
       logAttempt({ empNo: rawEmpNo, pwdLen: rawPassword.length, status: 401, reason: 'User not found' });
       return res.status(401).json({ message: `User not found: ${rawEmpNo}` });
@@ -59,50 +60,74 @@ exports.Login = async (req, res) => {
 
     logAttempt({ empNo: rawEmpNo, matchedUser: user.empNo, status: 200, reason: 'Success' });
 
-    // Look up designation from userPosition and role name from Role
+    // Look up designation/role from userPosition
     const userPos = await UserPosition.findOne({
       where: { userId: user.id },
       include: [{ model: Designation, as: 'designation' }]
     });
-    const roleRecord = await Role.findByPk(user.roleId);
-    let systemRoleName = roleRecord?.roleName || '';
-    const designationName = userPos?.designation?.designationName || '';
-    const designationId = userPos?.designationId ?? user.roleId;
+    console.log(userPos, "2222222222222222");
 
-    const dLower = (designationName || '').toLowerCase().trim();
-    const isHrAdminManager = dLower === 'hr & administration manager' ||
-                             dLower.includes('hr & administration manager') ||
-                             dLower.includes('hr & admin manager');
+    let effectiveRoleId = userPos?.designationId;
+    console.log("effectiveRoleId", effectiveRoleId);
+    let designationName;
+    if (!effectiveRoleId) {
+        const superAdminDesignation = await Designation.findOne({
+        where: {
+          designationName: 'Super Admin'
+        }
+      });
+      console.log(superAdminDesignation);
+      
+      designationName = superAdminDesignation?.designationName || 'Super Admin';
+      effectiveRoleId = superAdminDesignation?.id || null;
+    } else {
+      designationName = userPos?.designation?.designationName || '';
 
-    if (isHrAdminManager) {
-      systemRoleName = 'Super Administrator';
+      if (!designationName) {
+        const foundRole = await Designation.findByPk(effectiveRoleId);
+        designationName = foundRole?.designationName || '';
+      }
     }
-    const roleName = isHrAdminManager ? 'Super Administrator' : (systemRoleName || designationName || 'Employee');
+
+    
+    // let designationName = userPos?.designation?.designationName || '';
+    // console.log(designationName);
+    
+    // if (!designationName && effectiveRoleId) {
+    //   const foundRole = await Designation.findByPk(effectiveRoleId);
+    //   designationName = foundRole?.designationName || '';
+    // }
+    // console.log(designationName);
+    
+    const dLower = (designationName || '').toLowerCase().trim();
+    console.log(dLower);
+    
+    const isSuperAdmin = dLower.includes('super admin') ||
+                         dLower.includes('super administrator') ||
+                         dLower.includes('hr & administration manager') ||
+                         dLower.includes('hr & admin manager') ||
+                         dLower === 'hr admin';
 
     const tokenPayload = {
-      ...user.dataValues,
-      roleId: designationId,
-      designationId: designationId,
-      systemRoleId: isHrAdminManager ? 1 : user.roleId,
-      roleName: roleName,
-      systemRoleName: systemRoleName,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+      empNo: user.empNo,
+      designationId: effectiveRoleId,
       designationName: designationName,
-      isSuperAdmin: isHrAdminManager || systemRoleName.toLowerCase().includes('super admin')
+      isSuperAdmin: isSuperAdmin
     };
-
+    console.log(tokenPayload);
+    
     const token = jwtTokens(tokenPayload);
     res.cookie('refreshtoken', token.refreshToken, { httpOnly: true });
 
     return res.status(200).json({
       token: token,
-      role: designationId,
-      roleId: designationId,
-      systemRoleId: isHrAdminManager ? 1 : user.roleId,
-      designationId: designationId,
-      roleName: roleName,
-      systemRoleName: systemRoleName,
+      designationId: effectiveRoleId,
       designationName: designationName,
-      isSuperAdmin: isHrAdminManager || systemRoleName.toLowerCase().includes('super admin'),
+      isSuperAdmin: isSuperAdmin,
       name: user.name,
       id: user.id,
       paswordReset: user.paswordReset,

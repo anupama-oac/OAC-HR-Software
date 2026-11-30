@@ -73,7 +73,7 @@ users:User;
     const token = localStorage.getItem('token');
     if (token) {
       const user = JSON.parse(token);
-      this.roleId = user.role;
+      this.roleId = user.designationId;
       this.userId = user.id;
       this.getUser()
     }
@@ -107,8 +107,10 @@ users:User;
 
   private menuService = inject(MenuService);
   filterMenuItemsByRole(role: string) {
+    console.log(role);
+    const lowerRole = role.toLowerCase();
     const allMenuItems = this.menuService.getVerticalMenuItems();
-    if (role === 'Administrator'){
+    if (lowerRole === 'administrator'){
       this.filteredMenuItems = allMenuItems.filter(item =>
         item.title === 'Dashboard' ||
         (item.title === 'Proforma' && !item.parentId) ||
@@ -123,7 +125,7 @@ users:User;
         (item.title === 'Excel' && item.parentId === 24)
 
       );
-    } else if (role === 'HR Administrator') {
+    } else if (lowerRole === 'hr admin') {
       this.filteredMenuItems = allMenuItems.filter(item =>
         item.title === 'Dashboard' ||
         (item.title === 'Employee' && !item.parentId) ||
@@ -155,7 +157,7 @@ users:User;
 
 
       );
-    } else if (role === 'SUPER ADMIN' || role === 'HR & ADMINISTRATION MANAGER' || (role || '').toLowerCase().trim() === 'hr & administration manager' || (role || '').toLowerCase().trim() === 'hr & admin manager') {
+    } else if (lowerRole === 'super admin' || role === 'HR & ADMINISTRATION MANAGER' || (role || '').toLowerCase().trim() === 'hr & administration manager' || (role || '').toLowerCase().trim() === 'hr & admin manager') {
       this.filteredMenuItems = allMenuItems.filter(item =>
         item.title === 'Dashboard' ||
         (item.title === 'Employee' && !item.parentId) ||

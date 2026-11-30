@@ -12,12 +12,12 @@ module.exports = async function initializeSystem() {
     // 1. Define the required roles
     const requiredRoles = [
       {
-        roleName: 'Super Administrator',
+        roleName: 'Super Admin',
         abbreviation: 'SA',
         status: true
       },
       {
-        roleName: 'HR Administrator',
+        roleName: 'HR Admin',
         abbreviation: 'HR',
         status: true
       },

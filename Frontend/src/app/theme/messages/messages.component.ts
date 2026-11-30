@@ -89,8 +89,10 @@ export class MessagesComponent implements OnInit, OnDestroy {
    async initializeComponent(){
     const token: any = localStorage.getItem('token');
     const user = JSON.parse(token);
-    if (user && typeof user.role === 'number') {
-      const roleId = user.role;
+    console.log(user);
+    
+    if (user && typeof user.designationId === 'number') {
+      const roleId = user.designationId;
       this.userId = user.id;
       await this.getRoleById(roleId);
       if (this.userRole === 'Admin' || this.userRole === 'Super Administrator' || (this.userRole || '').toLowerCase().trim() === 'hr & administration manager') {
