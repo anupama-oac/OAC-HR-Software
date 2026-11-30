@@ -7,7 +7,7 @@ const UserLeave = require('../models/userLeave');
 const upload = require('../utils/leaveDocumentMulter');
 const s3 = require('../utils/s3bucket');
 const config = require('../utils/config');
-// const authService = require('../utils/authService');
+const authService = require('../utils/authService');
 const { where } = require('sequelize');
 const { createNotification } = require('../utils/notificationService');
 const { sendEmail } = require('../utils/emailService');
@@ -19,7 +19,6 @@ const { resolveHostname } = require('nodemailer/lib/shared');
 // const Designation = require('../../users/models/designation');
 // const TeamMember = require('../../users/models/teamMember');
 // const { User } = require('../../auth-service/models');
-const authService = require('../services/authService');
 
 // --------------------------------------------------------LEAVE REQUESTING------------------------------------------------------------
 
