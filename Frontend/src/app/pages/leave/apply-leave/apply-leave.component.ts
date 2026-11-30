@@ -148,9 +148,10 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
     if (token) {
       try {
         const user = JSON.parse(token);
+        console.log(user);
+        
         this.loggedInUserId = user.id;
         this.loggedInUserName = user.name || '';
-        
         const dLower = (user.designationName || '').toLowerCase().trim();
         const isAdmin = Boolean(
           user.isSuperAdmin ||
@@ -160,6 +161,7 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
           dLower.includes('hr & admin manager') ||
           dLower === 'hr admin'
         );
+        console.log(isAdmin);
         
         if (!isAdmin) {
           // Regular employee applying for leave: automatically select logged-in employee
@@ -245,6 +247,8 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
     this.roleSub?.unsubscribe();
     this.roleSub = this.roleService.getRoleById(id).subscribe({
       next: (res: Role) => {
+        console.log(res);
+        
         const rName = (res.roleName || res.abbreviation || '').toLowerCase().trim();
         const isAdmin = rName.includes('super admin') || rName.includes('hr admin') || rName.includes('administrator') || rName.includes('hr & admin');
         if (!isAdmin) {

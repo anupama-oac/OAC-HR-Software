@@ -105,7 +105,7 @@ export class PagesComponent implements OnInit, OnDestroy {
 
     const token: any = localStorage.getItem('token')
     const user = JSON.parse(token);
-    const roleId = user.role
+    const roleId = user.designationId
     this.getRoleById(roleId)
     this.getUserById(user.id)
   }

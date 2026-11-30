@@ -1,28 +1,71 @@
-<div class="container" [class.sign-up-mode]="isSignUpMode">
+<main class="login-page">
+  <section class="login-card" [class.sign-up-mode]="isSignUpMode">
+    <aside class="brand-panel" aria-label="OAC Human Resources">
+      <div class="brand-content">
+        <div class="brand-mark">OAC</div>
+        <p class="brand-kicker">People Operations</p>
+        <h1>Welcome to<br />OAC HR</h1>
+        <p class="brand-description">
+          Your workplace, teams and employee services in one place.
+        </p>
+      </div>
+      <div class="decoration decoration-one"></div>
+      <div class="decoration decoration-two"></div>
+    </aside>
 
-  <div class="forms-container">
-    <div class="signin-signup">
+    <div class="form-panel">
       <form [formGroup]="loginForm" class="sign-in-form" (ngSubmit)="onSignIn()">
-        <h2 class="title">Sign in</h2>
-        <div class="input-field">
-          <i class="fas fa-user"></i>
-          <input type="text" placeholder="Emp ID" formControlName="empNo" />
+        <div class="form-heading">
+          <p class="eyebrow">Employee portal</p>
+          <h2>Sign in</h2>
+          <p>Enter your credentials to continue</p>
         </div>
+
         <div class="input-field">
-          <i class="fas fa-lock"></i>
+          <mat-icon aria-hidden="true">person_outline</mat-icon>
+          <label class="sr-only" for="empNo">Employee ID</label>
           <input
-            type="{{ showPassword ? 'text' : 'password' }}"
+            id="empNo"
+            type="text"
+            placeholder="Employee ID"
+            formControlName="empNo"
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="input-field">
+          <mat-icon aria-hidden="true">lock_outline</mat-icon>
+          <label class="sr-only" for="password">Password</label>
+          <input
+            id="password"
+            [type]="showPassword ? 'text' : 'password'"
             placeholder="Password"
             formControlName="password"
+            autocomplete="current-password"
           />
-          <mat-icon class="eye-icon" (click)="togglePasswordVisibility()">
-            {{ showPassword ? 'visibility' : 'visibility_off' }}
-          </mat-icon>
+          <button
+            type="button"
+            class="password-toggle"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="showPassword ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword"
+          >
+            <mat-icon aria-hidden="true">
+              {{ showPassword ? 'visibility_off' : 'visibility' }}
+            </mat-icon>
+          </button>
         </div>
-        
-        
-        <input type="submit" value="Login" class="btn solid" />
-        <p *ngIf="errorMessage" class="error-message">{{ errorMessage }}</p>
+
+        <p *ngIf="errorMessage" class="error-message" role="alert">
+          <mat-icon aria-hidden="true">error_outline</mat-icon>
+          <span>{{ errorMessage }}</span>
+        </p>
+
+        <button type="submit" class="login-button">
+          <span>Sign in</span>
+          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        </button>
       </form>
     </div>
-  </div>
+  </section>
+</main>

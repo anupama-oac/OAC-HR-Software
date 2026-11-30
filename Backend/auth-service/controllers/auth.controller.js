@@ -41,7 +41,8 @@ exports.Login = async (req, res) => {
         ]
       }
     });
-
+    console.log(user, "1111111111111111");
+    
     if (!user) {
       logAttempt({ empNo: rawEmpNo, pwdLen: rawPassword.length, status: 401, reason: 'User not found' });
       return res.status(401).json({ message: `User not found: ${rawEmpNo}` });
@@ -64,15 +65,43 @@ exports.Login = async (req, res) => {
       where: { userId: user.id },
       include: [{ model: Designation, as: 'designation' }]
     });
+    console.log(userPos, "2222222222222222");
 
-    const effectiveRoleId = userPos?.designationId ?? user.roleId;
-    let designationName = userPos?.designation?.designationName || userPos?.designation?.roleName || '';
-    if (!designationName && effectiveRoleId) {
-      const foundRole = await Role.findByPk(effectiveRoleId);
-      designationName = foundRole?.roleName || foundRole?.designationName || '';
+    let effectiveRoleId = userPos?.designationId;
+    console.log("effectiveRoleId", effectiveRoleId);
+    let designationName;
+    if (!effectiveRoleId) {
+        const superAdminDesignation = await Designation.findOne({
+        where: {
+          designationName: 'Super Admin'
+        }
+      });
+      console.log(superAdminDesignation);
+      
+      designationName = superAdminDesignation?.designationName || 'Super Admin';
+      effectiveRoleId = superAdminDesignation?.id || null;
+    } else {
+      designationName = userPos?.designation?.designationName || '';
+
+      if (!designationName) {
+        const foundRole = await Designation.findByPk(effectiveRoleId);
+        designationName = foundRole?.designationName || '';
+      }
     }
 
+    
+    // let designationName = userPos?.designation?.designationName || '';
+    // console.log(designationName);
+    
+    // if (!designationName && effectiveRoleId) {
+    //   const foundRole = await Designation.findByPk(effectiveRoleId);
+    //   designationName = foundRole?.designationName || '';
+    // }
+    // console.log(designationName);
+    
     const dLower = (designationName || '').toLowerCase().trim();
+    console.log(dLower);
+    
     const isSuperAdmin = dLower.includes('super admin') ||
                          dLower.includes('super administrator') ||
                          dLower.includes('hr & administration manager') ||
@@ -85,20 +114,17 @@ exports.Login = async (req, res) => {
       email: user.email,
       phoneNumber: user.phoneNumber,
       empNo: user.empNo,
-      role: effectiveRoleId,
-      roleId: effectiveRoleId,
       designationId: effectiveRoleId,
       designationName: designationName,
       isSuperAdmin: isSuperAdmin
     };
-
+    console.log(tokenPayload);
+    
     const token = jwtTokens(tokenPayload);
     res.cookie('refreshtoken', token.refreshToken, { httpOnly: true });
 
     return res.status(200).json({
       token: token,
-      role: effectiveRoleId,
-      roleId: effectiveRoleId,
       designationId: effectiveRoleId,
       designationName: designationName,
       isSuperAdmin: isSuperAdmin,
