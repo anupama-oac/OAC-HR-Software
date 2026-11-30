@@ -107,6 +107,7 @@
               <mat-label>Leave Type</mat-label>
               <mat-icon matPrefix class="field-icon">category</mat-icon>
               <mat-select formControlName="leaveTypeId" placeholder="Select leave type" (selectionChange)="onLeaveTypeChange()" required>
+                <mat-select-trigger>{{ selectedLeaveTypeName }}</mat-select-trigger>
                 @for(lt of leaveTypes; track lt.id) {
                   <mat-option [value]="lt.id">
                     <div class="select-type-item">
