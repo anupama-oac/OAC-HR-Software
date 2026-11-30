@@ -1,7 +1,18 @@
 const axios = require('axios');
+const jwt = require('jsonwebtoken');
 
 const AUTH_SERVICE_URL =
   process.env.AUTH_SERVICE_URL || 'http://localhost:4000/api/auth';
+const JWT_SECRET = process.env.JWT_SECRET || 's1@e2c3r4e5t6';
+
+function getAuthHeaders() {
+  const token = jwt.sign(
+    { id: 1, roleId: 1, isSuperAdmin: true, isInternal: true },
+    JWT_SECRET,
+    { expiresIn: '1h' }
+  );
+  return { Authorization: `Bearer ${token}` };
+}
 
 const authService = {
   /**
@@ -9,7 +20,9 @@ const authService = {
    */
   async getAllActiveUsers() {
     try {
-      const response = await axios.get(`${AUTH_SERVICE_URL}/find`);
+      const response = await axios.get(`${AUTH_SERVICE_URL}/find`, {
+        headers: getAuthHeaders()
+      });
 
       if (response.data?.items) {
         return response.data.items;
@@ -26,8 +39,11 @@ const authService = {
   },
 
   async getConfirmedEmployees(authorization) {
+    const headers = authorization
+      ? { Authorization: authorization }
+      : getAuthHeaders();
     const response = await axios.get(`${AUTH_SERVICE_URL}/user/confirmed`, {
-      headers: { Authorization: authorization }
+      headers
     });
 
     if (!Array.isArray(response.data)) {
@@ -43,13 +59,16 @@ const authService = {
   async getHRDetails() {
     try {
       const response = await axios.get(
-        `${AUTH_SERVICE_URL}/find?search=HR Administrator`
+        `${AUTH_SERVICE_URL}/find?search=HR Administrator`,
+        { headers: getAuthHeaders() }
       );
 
-      const users = response.data?.items || [];
+      const users = response.data?.items || (Array.isArray(response.data) ? response.data : []);
 
       const hrUser = users.find(
-        (u) => u.role?.roleName === 'HR Administrator'
+        (u) =>
+          u.role?.roleName === 'HR Administrator' ||
+          u.userPosition?.designation?.designationName === 'HR Administrator'
       );
 
       if (!hrUser) return null;
@@ -77,7 +96,8 @@ const authService = {
   async getUserPersonal(userId) {
     try {
       const response = await axios.get(
-        `${AUTH_SERVICE_URL}/userpersonal/${userId}`
+        `${AUTH_SERVICE_URL}/userpersonal/findbyuser/${userId}`,
+        { headers: getAuthHeaders() }
       );
 
       return response.data;
@@ -90,14 +110,14 @@ const authService = {
     }
   },
 
-
-/**
+  /**
    * Get user position/employment details
    */
   async getUserPosition(userId) {
     try {
       const response = await axios.get(
-        `${AUTH_SERVICE_URL}/position/${userId}`
+        `${AUTH_SERVICE_URL}/position/findbyuser/${userId}`,
+        { headers: getAuthHeaders() }
       );
 
       return response.data;
@@ -116,11 +136,10 @@ const authService = {
   async getTeamLeadsByUserId(userId) {
     try {
       const response = await axios.get(
-        `${AUTH_SERVICE_URL}/teams/user/${userId}`
+        `${AUTH_SERVICE_URL}/teams/internal/user/${userId}/team-leader`,
+        { headers: getAuthHeaders() }
       );
-      
-      // Expected payload structural layout: 
-      // { teamId: 10, teamLeads: [{ name: "Alice", officialMailId: "alice@company.com" }] }
+
       return response.data || null;
     } catch (error) {
       console.error(`Error fetching team lead details for user ${userId}:`, error.message);
@@ -130,11 +149,11 @@ const authService = {
 
   async triggerNotification(id, me, route) {
     try {
-      const response = await axios.post(`${AUTH_SERVICE_URL}/notifications`, {
-        id,   // Target User ID receiving the notification
-        me,   // Notification text message
-        route // Frontend dashboard redirect URL path
-      });
+      const response = await axios.post(
+        `${AUTH_SERVICE_URL}/notifications`,
+        { id, me, route },
+        { headers: getAuthHeaders() }
+      );
       return response.data;
     } catch (error) {
       console.error(`Failed to broadcast microservice notification to user ${id}:`, error.message);
@@ -142,34 +161,38 @@ const authService = {
     }
   },
 
-
   /**
    * Get user details filtering by designation name
    */
   async getUserByDesignation(designationName) {
     try {
-      // Hits your microservice find endpoint with a query string filter
       const response = await axios.get(
-        `${AUTH_SERVICE_URL}/find?search=${encodeURIComponent(designationName)}`
+        `${AUTH_SERVICE_URL}/find?search=${encodeURIComponent(designationName)}`,
+        { headers: getAuthHeaders() }
       );
 
-      const users = response.data?.items || [];
-      
-      // Locate the precise match matching the Operations Manager role profile
-      return users.find(u => u.designation?.designationName === designationName) || null;
+      const users = response.data?.items || (Array.isArray(response.data) ? response.data : []);
+
+      return (
+        users.find(
+          (u) =>
+            u.userPosition?.designation?.designationName === designationName ||
+            u.designation?.designationName === designationName
+        ) || null
+      );
     } catch (error) {
       console.error(`Error fetching user by designation (${designationName}):`, error.message);
       return null;
     }
   },
+
   /**
    * Get user with reporting manager
    */
   async getUserWithReportingManager(userId) {
     try {
-      // Opting to pull details from isolated personal records first to save network memory overload
       const personalData = await this.getUserPersonal(userId);
-      
+
       if (personalData) {
         return {
           id: userId,
@@ -178,9 +201,7 @@ const authService = {
         };
       }
 
-      // Fallback fallback: Check main pool directory if personal endpoint doesn't return formatting expected
-      const response = await axios.get(`${AUTH_SERVICE_URL}/find`);
-      const users = response.data?.items || [];
+      const users = await this.getAllActiveUsers();
       const targetUser = users.find((u) => Number(u.id) === Number(userId));
 
       if (!targetUser) return null;
@@ -189,6 +210,7 @@ const authService = {
         id: targetUser.id,
         name: targetUser.name,
         reportingManagerId:
+          targetUser.userPersonal?.reportingMangerId ||
           targetUser.statutoryinfo?.reportingMangerId ||
           targetUser.reportingMangerId ||
           null
@@ -208,17 +230,14 @@ const authService = {
   async getUserById(userId) {
     try {
       const response = await axios.get(
-        `${AUTH_SERVICE_URL}/users/${userId}`,
+        `${AUTH_SERVICE_URL}/findone/${userId}`,
         {
           timeout: 3000,
-          headers: {
-            'X-Internal-Service-Token':
-              process.env.INTERNAL_SERVICE_SECRET || ''
-          }
+          headers: getAuthHeaders()
         }
       );
 
-      if (!response.data) return null;
+      if (!response.data) return { id: userId };
 
       const user = response.data;
 
@@ -230,10 +249,24 @@ const authService = {
       };
     } catch (error) {
       console.error(
-        `AuthService isolated fetch failed for ID ${userId}:`,
+        `AuthService fetch failed for ID ${userId}:`,
         error.message
       );
-      return null;
+      return { id: userId };
+    }
+  },
+
+  async getUsersByIds(userIds) {
+    try {
+      const response = await axios.post(
+        `${AUTH_SERVICE_URL}/users/batch`,
+        { userIds },
+        { headers: getAuthHeaders() }
+      );
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching batch users:', error.message);
+      return [];
     }
   }
 };

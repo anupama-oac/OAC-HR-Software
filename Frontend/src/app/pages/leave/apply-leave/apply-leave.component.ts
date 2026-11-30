@@ -539,7 +539,6 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
     const leaveDateGroup = this.leaveDates.at(index) as FormGroup;
     const sessionControl = leaveDateGroup.get(session);
     if (sessionControl) {
-      sessionControl.setValue(!sessionControl.value);
       sessionControl.markAsDirty();
       sessionControl.updateValueAndValidity();
       leaveDateGroup.updateValueAndValidity();
