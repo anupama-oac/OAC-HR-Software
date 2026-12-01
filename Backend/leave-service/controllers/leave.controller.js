@@ -1059,15 +1059,60 @@ exports.getLeavesById = async (req, res) => {
     // 3. Format the response object to preserve your front-end's expected data structure
     const leaveData = leave.toJSON();
     leaveData.user = {
+      id: leave.userId,
       name: managerContext?.name || "Unknown Employee",
-      userpersonal: {
+      userpersonal: [{
         reportingMangerId: managerContext?.reportingManagerId || null
-      }
+      }]
     };
 
     return res.send(leaveData);
   } catch (error) {
     return res.send(error.message);
+  }
+};
+
+exports.getLeaveDocumentUrl = async (req, res) => {
+  try {
+    const leave = await Leave.findByPk(req.params.id);
+    if (!leave) {
+      return res.status(404).json({ message: 'Leave request not found' });
+    }
+    if (!leave.fileUrl) {
+      return res.status(404).json({ message: 'No document is attached to this leave request' });
+    }
+
+    const isOwner = Number(req.user?.id) === Number(leave.userId);
+    if (!isOwner) {
+      const canReview = await canApproveOrRejectLeave(req, leave.userId);
+      const userId = Number(req.user?.id);
+      const isTeamLead = !canReview && Number.isFinite(userId) &&
+        (await getTeamLeads(leave.userId)).includes(userId);
+      if (!canReview && !isTeamLead) {
+        return res.status(403).json({ message: 'You are not allowed to view this leave document' });
+      }
+    }
+
+    const storedUrl = String(leave.fileUrl).trim();
+    const key = /^https?:\/\//i.test(storedUrl)
+      ? decodeURIComponent(new URL(storedUrl).pathname.replace(/^\/+/, ''))
+      : decodeURIComponent(storedUrl.replace(/^\/+/, ''));
+    const allowedPrefixes = ['oac/Leave/documents/', 'Leave/documents/'];
+    if (!allowedPrefixes.some(prefix => key.startsWith(prefix))) {
+      return res.status(400).json({ message: 'The attached document key is invalid' });
+    }
+
+    const url = await s3.getSignedUrlPromise('getObject', {
+      Bucket: process.env.AWS_BUCKET_NAME || 'aerohr-uploads',
+      Key: key,
+      Expires: 900,
+      ResponseContentDisposition: 'inline'
+    });
+
+    return res.json({ url });
+  } catch (error) {
+    console.error('Failed to create leave document URL:', error.message);
+    return res.status(500).json({ message: 'Unable to load the medical document' });
   }
 };
 
@@ -1269,23 +1314,79 @@ async function formatDate(date) {
 
 async function handleNotificationsAndEmails(req, res, leave, transaction, type, mes) {
   let message = [];
-  
-  // 1. Determine the correct target userId dynamically
-  const targetUserId = req.body.userId ? req.body.userId : leave.userId;
+  const authorization = req.headers?.authorization;
+  const targetUserId = req.body.userId ? Number(req.body.userId) : Number(leave.userId);
 
-  // 2. Fetch employment/position records via the Auth Microservice utility
-  // Note: 'transaction' is omitted here since this is a network API call, not a local SQL query
-  const userPos = await authService.getUserPosition(targetUserId);
+  const [userPos, userBasic] = await Promise.all([
+    authService.getUserPosition(targetUserId),
+    authService.getUserById(targetUserId)
+  ]);
 
-  // 3. Handle missing profiles gracefully
   if (!userPos) {
     message.push('Employment details are not added for the employee');
-    return message;
   }
 
-  // Rest of your email/notification logic goes here...
-  // Example: userPos.name or userPos.user?.name depending on how your microservice formats the return data.
-  
+  const applicantName = userPos?.user?.name || userBasic?.name || req.user?.name || 'Employee';
+  const actionLabel = mes === 'Create' ? 'applied for' : (mes === 'Update' ? 'updated' : 'deleted');
+  const route = `/login/leave/open/${leave.id}`;
+  const notifMessage = `${applicantName} has ${actionLabel} a leave request.`;
+
+  const recipientIds = new Set();
+
+  // 1. Reporting Manager
+  try {
+    const rmId = await getRMId(targetUserId);
+    if (rmId && !isNaN(Number(rmId))) {
+      recipientIds.add(Number(rmId));
+    } else if (typeof rmId === 'string') {
+      message.push(rmId);
+    }
+  } catch (err) {
+    message.push(`Reporting manager notification error: ${err.message}`);
+  }
+
+  // 2. HR Admin(s) (or target employee if applied by admin/emergency)
+  try {
+    if (type === 'employee') {
+      const hrUsers = await authService.getHRAdminUsers();
+      if (Array.isArray(hrUsers) && hrUsers.length > 0) {
+        hrUsers.forEach((hr) => {
+          if (hr?.id) recipientIds.add(Number(hr.id));
+        });
+      } else {
+        message.push('HR Admin not found');
+      }
+    } else if (targetUserId) {
+      recipientIds.add(targetUserId);
+    }
+  } catch (err) {
+    message.push(`HR Admin notification error: ${err.message}`);
+  }
+
+  // 3. Team Lead(s)
+  try {
+    const teamLeadIds = await getTeamLeads(targetUserId);
+    if (Array.isArray(teamLeadIds)) {
+      teamLeadIds.forEach((tlId) => {
+        if (tlId && !isNaN(Number(tlId))) recipientIds.add(Number(tlId));
+      });
+    }
+  } catch (err) {
+    message.push(`Team lead error: ${err.message}`);
+  }
+
+  // Never send self-notification to the person performing the action
+  if (req.user?.id) {
+    recipientIds.delete(Number(req.user.id));
+  }
+
+  // Dispatch all notifications in parallel
+  await Promise.allSettled(
+    Array.from(recipientIds).map((id) =>
+      createNotification({ id, me: notifMessage, route, authorization })
+    )
+  );
+
   return message;
 }
 
@@ -1439,45 +1540,35 @@ async function getRMId(userId) {
 
 async function getHRId() {
   try {
-    const hrAdminRole = await Role.findOne({ where: { roleName: 'HR Administrator' } });
-    if (!hrAdminRole) {
-      return ('HR Admin role not found');
-    }
-    const hrAdminUser = await User.findOne({ where: { roleId: hrAdminRole.id, status: true } });
-    if (!hrAdminUser) {
-      return ('HR Admin user not found');
-    }
-    return hrAdminUser.id;
+    const hr = await authService.getHRDetails();
+    return hr?.id || 'HR Admin user not found';
   } catch (error) {
-    res.send(error.message)
+    return error.message;
   }
 }
 
 async function getTeamLeads(userId) {
   try {
-    // 1. Fetch team structure context directly from the Auth Microservice wrapper
     const teamContext = await authService.getTeamLeadsByUserId(userId);
-    
     if (!teamContext) {
-      return `No team found for user with ID: ${userId}`;
+      return [];
+    }
+
+    if (teamContext.leaderUserId) {
+      return [Number(teamContext.leaderUserId)];
     }
 
     const { teamLeads } = teamContext;
-
     if (!teamLeads || teamLeads.length === 0) {
-      // Returning an empty array ensures loops iterating over IDs downstream won't break
-      return []; 
+      return [];
     }
 
-    // 2. Map out only the unique user IDs of the Team Leaders
-    // We check common fallback positions depending on how your microservice nests user sub-objects
-    const tlIds = teamLeads
+    return teamLeads
       .map(tl => tl.id || tl.userId || tl.user?.id)
-      .filter(id => id !== undefined && id !== null);
-
-    return tlIds;
+      .filter(id => id !== undefined && id !== null)
+      .map(Number);
   } catch (error) {
-    return error.message;
+    return [];
   }
 }
 
@@ -1587,12 +1678,18 @@ try {
     const data = await s3.upload(params).promise();
 
     const fileUrl = data.Key || key;
+    const url = await s3.getSignedUrlPromise('getObject', {
+      Bucket: bucket,
+      Key: fileUrl,
+      Expires: 900,
+      ResponseContentDisposition: 'inline'
+    });
 
     res.send({
       message: 'File uploaded successfully',
       file: req.file,
       fileUrl: fileUrl,
-      url: data.Location
+      url
     });
   } catch (error) {
     res.send({ message: error.message });
@@ -1649,9 +1746,24 @@ exports.updateLeaveFileUrl = async (req, res) => {
 };
 
 
+async function canApproveOrRejectLeave(req, leaveUserId) {
+  const desigLower = (req.user?.designationName || '').toLowerCase().trim();
+  const isHrOrSuperAdmin = Boolean(
+    req.user?.isSuperAdmin ||
+    desigLower.includes('super admin') ||
+    desigLower.includes('hr admin') ||
+    desigLower.includes('hr & admin') ||
+    desigLower.includes('hr & administration')
+  );
+  if (isHrOrSuperAdmin) return true;
+
+  const rmId = await getRMId(leaveUserId);
+  return Boolean(rmId && !isNaN(Number(rmId)) && Number(rmId) === Number(req.user?.id));
+}
+
 exports.approveLeave = async (req, res) => {
   const leaveId = req.params.id;
-  const { adminNotes, status } = req.body;
+  const { adminNotes, applyLOP = false } = req.body;
 
   try {
     // 1. Fetch the local leave record along with local model relations (LeaveType)
@@ -1667,6 +1779,16 @@ exports.approveLeave = async (req, res) => {
     }
 
     const userId = leave.userId;
+
+    // Authorization: allow Reporting Manager or HR Admin / Super Admin
+    const allowed = await canApproveOrRejectLeave(req, userId);
+    if (!allowed) {
+      return res.status(403).json({ message: 'Only the Reporting Manager or HR Admin can approve or reject this leave.' });
+    }
+
+    if (leave.status === 'Unapproved' && Number(leave.penaltyLOP) > 0) {
+      return res.status(409).json({ message: 'This penalized leave request has already been processed.' });
+    }
 
     // 2. Fetch critical target profile metadata over the network from the Auth Service
     const employeeProfile = await authService.getUserPersonal(userId);
@@ -1688,30 +1810,21 @@ exports.approveLeave = async (req, res) => {
     const leaveType = await LeaveType.findByPk(leave.leaveTypeId);
     if (!leaveType) return res.send({ message: 'Leave type not found' });
 
+    const manualLOPDays = applyLOP && leaveType.leaveTypeName !== 'LOP'
+      ? Number(leave.noOfDays) || 0
+      : 0;
+    let lopType;
+    if (currentPenalty > 0 || manualLOPDays > 0) {
+      lopType = await LeaveType.findOne({ where: { leaveTypeName: 'LOP' } });
+      if (!lopType && manualLOPDays > 0) {
+        return res.status(404).send('LOP Leave Type not configured in system');
+      }
+    }
+
     const startDate = new Date(leave.startDate);
     const endDate = new Date(leave.endDate);
     const startYear = startDate.getFullYear();
     const endYear = endDate.getFullYear();
-
-    // --- CASE: HANDLE UNAPPROVED LEAVE (Marked as LOP) ---
-    if (status === 'Unapproved') {
-      const lopType = await LeaveType.findOne({ where: { leaveTypeName: 'LOP' } });
-      if (!lopType) return res.status(404).send('LOP Leave Type not configured in system');
-
-      const [userLOP] = await UserLeave.findOrCreate({
-        where: { userId: leave.userId, leaveTypeId: lopType.id, year: startYear },
-        defaults: { leaveBalance: 0, takenLeaves: 0, noOfDays: 0 }
-      });
-
-      userLOP.takenLeaves += leave.noOfDays;
-      await userLOP.save();
-
-      leave.status = 'Unapproved';
-      leave.adminNotes = adminNotes;
-      await leave.save();
-      
-      return res.send({ message: 'Leave marked as Unapproved successfully', leave });
-    }
 
     // --- CASE 1: HANDLE LOP LEAVE TYPE ---
     if (leaveType.leaveTypeName === 'LOP') {
@@ -1772,21 +1885,21 @@ exports.approveLeave = async (req, res) => {
     }
 
     // --- PENALTY APPLICATION (Universal) ---
-    if (currentPenalty > 0) {
-      const lopType = await LeaveType.findOne({ where: { leaveTypeName: 'LOP' } });
+    const totalLOPDays = currentPenalty + manualLOPDays;
+    if (totalLOPDays > 0) {
       if (lopType) {
         const [userLOP] = await UserLeave.findOrCreate({
           where: { userId: leave.userId, leaveTypeId: lopType.id, year: startYear },
           defaults: { leaveBalance: 0, takenLeaves: 0, noOfDays: 0 }
         });
-        userLOP.takenLeaves += currentPenalty;
+        userLOP.takenLeaves += totalLOPDays;
         await userLOP.save();
-        console.log(`Applied ${currentPenalty} day penalty to takenLeaves`);
+        console.log(`Applied ${totalLOPDays} LOP day(s) to takenLeaves`);
       }
     }
 
     // Finalize Leave Status
-    leave.status = 'Approved';
+    leave.status = currentPenalty > 0 ? 'Unapproved' : 'Approved';
     leave.adminNotes = adminNotes;
     await leave.save();
 
@@ -1804,16 +1917,17 @@ exports.approveLeave = async (req, res) => {
     ].filter(email => email);
 
     // 4. Notifications and Emails
-    const me = `${employeeName}'s Leave Request Approved by ${req.user.name}`;
+    const decisionLabel = leave.status === 'Unapproved' ? 'Marked Unapproved' : 'Approved';
+    const me = `${employeeName}'s Leave Request ${decisionLabel} by ${req.user.name}`;
     const route = `/login/leave/open/${leave.id}`;
-    createNotification({ id: userId, me, route });
+    createNotification({ id: userId, me, route, authorization: req.headers.authorization });
 
-    const emailSubject = `Leave Request is Approved`;
+    const emailSubject = `Leave Request is ${leave.status}`;
     const fromEmail = process.env.EMAIL_USER;
     const emailPassword = process.env.EMAIL_PASS;
     const html = `
       <p>Dear ${employeeName},</p>
-      <p>This is to inform you that ${req.user.name} has approved your ${leaveType.leaveTypeName}.</p>
+      <p>This is to inform you that ${req.user.name} has marked your ${leaveType.leaveTypeName} request as ${leave.status}.</p>
       <p><strong>Admin Note:</strong> ${adminNotes || 'None'}</p>
       ${penaltyNote}
       <p>Please review the application in the portal.</p>
@@ -1826,7 +1940,12 @@ exports.approveLeave = async (req, res) => {
       console.error('Email failed:', e.message); 
     }
 
-    return res.send({ message: 'Leave approved successfully', leave });
+    return res.send({
+      message: leave.status === 'Unapproved'
+        ? `Leave marked Unapproved with ${currentPenalty} LOP day(s) deducted`
+        : 'Leave approved successfully',
+      leave
+    });
 
   } catch (error) {
     console.error(error);
@@ -1852,6 +1971,12 @@ exports.rejectLeave = async (req, res) => {
 
     const userId = leave.userId;
 
+    // Authorization: allow Reporting Manager or HR Admin / Super Admin
+    const allowed = await canApproveOrRejectLeave(req, userId);
+    if (!allowed) {
+      return res.status(403).json({ message: 'Only the Reporting Manager or HR Admin can approve or reject this leave.' });
+    }
+
     // 2. Fetch the target employee's profile credentials over the network from the Auth service
     const employeeProfile = await authService.getUserPersonal(userId);
     if (!employeeProfile) {
@@ -1863,8 +1988,9 @@ exports.rejectLeave = async (req, res) => {
                                   employeeProfile.officialMailId || 
                                   employeeProfile.email;
 
-    // 3. Balance Reversal: If the leave was previously Approved, refund their days back safely
-    if (leave.status === 'Approved' || leave.status === 'AdminApproved') {
+    const hasPenaltyAccounting = leave.status === 'Unapproved' && Number(leave.penaltyLOP) > 0;
+    // 3. Balance Reversal: refund leave already deducted during approval.
+    if (leave.status === 'Approved' || leave.status === 'AdminApproved' || hasPenaltyAccounting) {
       const ul = await UserLeave.findOne({ 
         where: { userId: leave.userId, leaveTypeId: leave.leaveTypeId } 
       });
@@ -1872,6 +1998,22 @@ exports.rejectLeave = async (req, res) => {
         ul.leaveBalance += leave.noOfDays;
         ul.takenLeaves -= leave.noOfDays;
         await ul.save();
+      }
+    }
+    if (hasPenaltyAccounting) {
+      const lopType = await LeaveType.findOne({ where: { leaveTypeName: 'LOP' } });
+      if (lopType) {
+        const lopRecord = await UserLeave.findOne({
+          where: {
+            userId: leave.userId,
+            leaveTypeId: lopType.id,
+            year: new Date(leave.startDate).getFullYear()
+          }
+        });
+        if (lopRecord) {
+          lopRecord.takenLeaves = Math.max(0, lopRecord.takenLeaves - Number(leave.penaltyLOP));
+          await lopRecord.save();
+        }
       }
     }
 
@@ -1885,19 +2027,19 @@ exports.rejectLeave = async (req, res) => {
 
     // 4. Dispatch System Notifications
     // Employee Notification
-    createNotification({ id: userId, me, route });
+    createNotification({ id: userId, me, route, authorization: req.headers.authorization });
 
     // HR Admin Notification
     const hr = await authService.getHRDetails();
     const hrId = hr?.id;
     if (hrId) {
-      createNotification({ id: hrId, me, route });
+      createNotification({ id: hrId, me, route, authorization: req.headers.authorization });
     }
 
     // Reporting Manager Notification
     const rmId = await getRMId(leave.userId);
     if (rmId && !isNaN(rmId)) {
-      createNotification({ id: Number(rmId), me, route });
+      createNotification({ id: Number(rmId), me, route, authorization: req.headers.authorization });
     }
 
     // 5. Gather Email Context & Flatten CC Arrays Safely
@@ -1961,11 +2103,14 @@ exports.getLeavesByManager = async (req, res) => {
     const allUsers = await authService.getAllActiveUsers();
 
     // 2. Filter out only the users who report to this manager
-    // We check both target ID formats in case of schema variations (reportingMangerId vs reportingManagerId)
-    const managedUsers = allUsers.filter(u => 
-      Number(u.reportingMangerId) === Number(reportingManagerId) || 
-      Number(u.reportingManagerId) === Number(reportingManagerId)
-    );
+    const managedUsers = allUsers.filter(u => {
+      const rmId =
+        u.userPersonal?.reportingMangerId ??
+        u.userPersonal?.reportingManagerId ??
+        u.reportingMangerId ??
+        u.reportingManagerId;
+      return rmId !== undefined && rmId !== null && Number(rmId) === Number(reportingManagerId);
+    });
 
     // If this manager has no team members reporting to them, exit early with an empty list
     if (managedUsers.length === 0) {
@@ -1990,8 +2135,8 @@ exports.getLeavesByManager = async (req, res) => {
       offset,
       order: [['id', 'DESC']],
       where: { 
-        status: 'Requested',
-        userId: { [Op.in]: managedUserIds } // Dynamic array query optimization
+        status: { [Op.ne]: 'Locked' },
+        userId: { [Op.in]: managedUserIds }
       },
       include: [
         {
@@ -2005,7 +2150,7 @@ exports.getLeavesByManager = async (req, res) => {
     // 4. Count the total records matching these criteria for correct data table pagination 
     const totalCount = await Leave.count({
       where: { 
-        status: 'Requested',
+        status: { [Op.ne]: 'Locked' },
         userId: { [Op.in]: managedUserIds }
       }
     });
@@ -2016,9 +2161,10 @@ exports.getLeavesByManager = async (req, res) => {
       user: {
         id: leave.userId,
         name: managedUsersMap[leave.userId]?.name || "Unknown Employee",
-        userpersonal: {
+        empNo: managedUsersMap[leave.userId]?.empNo || "",
+        userpersonal: [{
           reportingMangerId: parseInt(reportingManagerId, 10)
-        }
+        }]
       }
     }));
 

@@ -282,7 +282,11 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
     this.leaveSub = this.leaveService.getLeaveById(id).subscribe((leave) => {
       this.checkProbationStatus(leave.userId);
       if (leave.fileUrl) {
-        this.imageUrl = leave.fileUrl;
+        this.leaveRequestForm.get('fileUrl')?.setValue(leave.fileUrl);
+        this.leaveService.getLeaveDocumentUrl(id).subscribe({
+          next: ({ url }) => this.imageUrl = url,
+          error: () => this.snackBar.open('Unable to load the attached medical document.', 'Close', { duration: 3000 })
+        });
       }
       this.minEndDate = new Date(leave.startDate);
       this.leave = leave;
@@ -491,8 +495,8 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
       this.leaveService.uploadImage(this.file).subscribe({
         next: (res) => {
           this.isLoading = false;
-          this.imageUrl = `https://approval-management-data-s3.s3.ap-south-1.amazonaws.com/${res.fileUrl}`;
-          this.leaveRequestForm.get('fileUrl')?.setValue(this.imageUrl);
+          this.imageUrl = res.url;
+          this.leaveRequestForm.get('fileUrl')?.setValue(res.fileUrl);
           this.leaveRequestForm.get('fileUrl')?.markAsDirty();
           this.checkLeaveValidityAndRequirements();
           this.snackBar.open('Document uploaded successfully!', 'Close', { duration: 2500 });

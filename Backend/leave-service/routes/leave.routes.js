@@ -17,6 +17,7 @@ router.get('/find',authenticateToken,leaveController.findAllLeaves);
 router.get('/findlocked', authenticateToken, leaveController.findAllLockedLeaves);
 router.post('/emergencyLeave',authenticateToken,leaveController.getEmergencyLeaves);
 router.patch('/updateemergencyLeave/:id', authenticateToken, leaveController.updateEmergencyLeave);
+router.get('/:id/document', authenticateToken, leaveController.getLeaveDocumentUrl);
 router.get('/:id', authenticateToken, leaveController.getLeavesById);
 router.delete('/untakenLeaveDelete/:id', authenticateToken, leaveController.deleteUntakenleave);
 router.get('/find/monthlyleavedays', authenticateToken,leaveController.findMonthlyLeaveDays);

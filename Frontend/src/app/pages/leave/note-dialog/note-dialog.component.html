@@ -1,13 +1,53 @@
-<h1 mat-dialog-title class="dialog-title">{{heading}}</h1>
+<div class="note-dialog">
+  <div
+    class="dialog-heading"
+    [class.reject-heading]="data.action === 'reject'"
+    [class.penalty-heading]="data.action === 'approve-lop'">
+    <span class="dialog-icon">
+      <mat-icon>
+        {{ data.action === 'approve' ? 'edit_note' : data.action === 'reject' ? 'block' : 'warning_amber' }}
+      </mat-icon>
+    </span>
+    <div class="heading-copy">
+      <h2 mat-dialog-title class="dialog-title">{{ heading }}</h2>
+      <p>
+        @if (data.action === 'approve') {
+          Add an optional note before approving this leave request.
+        } @else if (data.action === 'approve-lop') {
+          Approve the leave and record the leave days as LOP.
+        } @else if (data.action === 'reject') {
+          Add a reason to share with the employee.
+        } @else {
+          Add a note for this leave adjustment.
+        }
+      </p>
+    </div>
+  </div>
 
-<div mat-dialog-content class="dialog-content">
-  <mat-form-field appearance="fill" class="full-width">
-    <mat-label>Note</mat-label>
-    <textarea matInput [(ngModel)]="note" rows="4" placeholder="Type your note here"></textarea>
-  </mat-form-field>
-</div>
+  <div mat-dialog-content class="dialog-content">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Leave note</mat-label>
+      <textarea
+        matInput
+        [(ngModel)]="note"
+        rows="5"
+        placeholder="Write a note for the employee..."></textarea>
+    </mat-form-field>
+    <span class="field-hint">This note will be included with the leave decision.</span>
+  </div>
 
-<div mat-dialog-actions class="dialog-actions">
-  <button mat-button (click)="closeDialog()" class="cancel-button">Back</button>
-  <button mat-button [mat-dialog-close]="note" cdkFocusInitial class="submit-button">Ok</button>
+  <div mat-dialog-actions class="dialog-actions">
+    <button mat-stroked-button type="button" (click)="closeDialog()" class="cancel-button">
+      Cancel
+    </button>
+    <button
+      mat-flat-button
+      [mat-dialog-close]="note"
+      cdkFocusInitial
+      class="submit-button"
+      [class.reject-button]="data.action === 'reject'"
+      [class.penalty-button]="data.action === 'approve-lop'">
+      {{ data.action === 'approve' ? 'Approve leave' : data.action === 'approve-lop' ? 'Approve with LOP' : data.action === 'reject' ? 'Reject leave' : 'Continue' }}
+    </button>
+  </div>
 </div>

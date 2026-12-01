@@ -54,23 +54,47 @@ const authService = {
   },
 
   /**
+   * Get all HR Admin / Super Admin users
+   */
+  async getHRAdminUsers() {
+    try {
+      const users = await this.getAllActiveUsers();
+      const isHrOrAdmin = (u) => {
+        const r = (u.role?.roleName || '').toLowerCase().trim();
+        const d = (u.userPosition?.designation?.designationName || '').toLowerCase().trim();
+        return (
+          r.includes('hr admin') ||
+          r.includes('hr administrator') ||
+          r.includes('hr & admin') ||
+          d.includes('hr admin') ||
+          d.includes('hr administrator') ||
+          d.includes('hr & administration manager') ||
+          d.includes('hr & admin manager') ||
+          r.includes('super admin') ||
+          d.includes('super admin')
+        );
+      };
+      const matches = users.filter(isHrOrAdmin);
+      // Prefer HR-specific users if any exist, otherwise fallback to Super Admins
+      const hrOnly = matches.filter((u) => {
+        const r = (u.role?.roleName || '').toLowerCase();
+        const d = (u.userPosition?.designation?.designationName || '').toLowerCase();
+        return r.includes('hr') || d.includes('hr');
+      });
+      return hrOnly.length > 0 ? hrOnly : matches;
+    } catch (error) {
+      console.error('Error fetching HR Admin users:', error.message);
+      return [];
+    }
+  },
+
+  /**
    * Get HR Administrator details
    */
   async getHRDetails() {
     try {
-      const response = await axios.get(
-        `${AUTH_SERVICE_URL}/find?search=HR Administrator`,
-        { headers: getAuthHeaders() }
-      );
-
-      const users = response.data?.items || (Array.isArray(response.data) ? response.data : []);
-
-      const hrUser = users.find(
-        (u) =>
-          u.role?.roleName === 'HR Administrator' ||
-          u.userPosition?.designation?.designationName === 'HR Administrator'
-      );
-
+      const hrUsers = await this.getHRAdminUsers();
+      const hrUser = hrUsers[0];
       if (!hrUser) return null;
 
       return {
@@ -191,12 +215,15 @@ const authService = {
    */
   async getUserWithReportingManager(userId) {
     try {
-      const personalData = await this.getUserPersonal(userId);
+      const [personalData, userBasic] = await Promise.all([
+        this.getUserPersonal(userId),
+        this.getUserById(userId)
+      ]);
 
       if (personalData) {
         return {
           id: userId,
-          name: personalData.name || null,
+          name: personalData.name || userBasic?.name || null,
           reportingManagerId: personalData.reportingMangerId || personalData.reportingManagerId || null
         };
       }
@@ -204,11 +231,11 @@ const authService = {
       const users = await this.getAllActiveUsers();
       const targetUser = users.find((u) => Number(u.id) === Number(userId));
 
-      if (!targetUser) return null;
+      if (!targetUser) return userBasic ? { id: userId, name: userBasic.name || null, reportingManagerId: null } : null;
 
       return {
         id: targetUser.id,
-        name: targetUser.name,
+        name: targetUser.name || userBasic?.name || null,
         reportingManagerId:
           targetUser.userPersonal?.reportingMangerId ||
           targetUser.statutoryinfo?.reportingMangerId ||

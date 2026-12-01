@@ -125,6 +125,7 @@ export class TeamDialogueComponent implements OnInit {
 
     return (
       desigName === 'SALES ASSOCIATE' ||
+      desigName === 'SALES EXECUTIVE' ||
       desigName === 'SENIOR SALES ASSOCIATE' ||
       desigName.includes('SALES ASSOCIATE') ||
       desigName.includes('SENIOR SALES ASSOCIATE') ||

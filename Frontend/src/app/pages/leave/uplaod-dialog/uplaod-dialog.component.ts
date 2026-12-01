@@ -78,11 +78,10 @@ export class UplaodDialogComponent {
       this.leaveService.uploadImage(selectedFile).subscribe({
         next: (res) => {
 
-          const fileUrl = `https://approval-management-data-s3.s3.ap-south-1.amazonaws.com/${res.fileUrl}`;
-          this.imageUrl = fileUrl;
+          this.imageUrl = res.url;
 
 
-          this.leaveRequestForm.get('fileUrl')?.setValue(fileUrl);
+          this.leaveRequestForm.get('fileUrl')?.setValue(res.fileUrl);
         },
         error: (err) => {
           console.error('File upload failed', err);
@@ -95,7 +94,7 @@ export class UplaodDialogComponent {
   onSubmit() {
     if (this.imageUrl) {
 
-      this.dialogRef.close({ fileUrl: this.imageUrl });
+      this.dialogRef.close({ fileUrl: this.leaveRequestForm.get('fileUrl')?.value });
     } else {
 
       this.dialogRef.close();

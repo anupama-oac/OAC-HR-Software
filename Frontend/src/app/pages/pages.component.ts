@@ -131,10 +131,10 @@ export class PagesComponent implements OnInit, OnDestroy {
   private roleService = inject(RoleService);
   getRoleById(id: number){
     this.roleSub = this.roleService.getRoleById(id).subscribe(role => {
-      const roleName = role.roleName; 
+      const roleName = role.roleName.toLowerCase(); 
       console.log(roleName);
       
-      if(roleName === 'HR ADMIN' || roleName ==='SUPER ADMIN') {
+      if(roleName === 'hr admin' || roleName ==='super admin') {
         this.admin = true;
       }
     })
