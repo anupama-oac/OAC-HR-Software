@@ -1,67 +1,159 @@
-/* Dialog Title */
-.dialog-title {
-  font-size: 24px;
-  font-weight: 600;
-  text-align: center;
-  margin-bottom: 1rem;
-  color: #333;
-}
-
-/* Dialog Content */
-.dialog-content {
-  padding: 1rem;
-}
-
-.dialog-content .mat-form-field {
+:host {
+  display: block;
   width: 100%;
-  margin-bottom: 1rem;
 }
 
-.dialog-content .mat-form-field .mat-label {
-  font-weight: 500;
+.note-dialog {
+  color: #0f172a;
 }
 
-/* Full Width for Form Field */
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 28px 28px 20px;
+  margin: 0;
+}
+
+.dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 15px;
+  color: #047857;
+  background: #d1fae5;
+
+  mat-icon {
+    width: 26px;
+    height: 26px;
+    font-size: 26px;
+  }
+}
+
+.reject-heading .dialog-icon {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.penalty-heading .dialog-icon {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.heading-copy {
+  min-width: 0;
+
+  p {
+    margin: 4px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.dialog-title {
+  margin: 0;
+  color: #0f172a;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.dialog-content {
+  padding: 4px 28px 20px;
+  overflow: visible;
+}
+
 .full-width {
   width: 100%;
+  --mdc-outlined-text-field-container-shape: 12px;
 }
 
-/* Textarea styling */
-.dialog-content textarea {
-  width: 100%;
-  padding: 0.5rem;
-  border-radius: 4px;
-  font-size: 14px;
-  color: #333;
+textarea[matInput] {
+  min-height: 112px;
   resize: vertical;
+  line-height: 1.5;
 }
 
-/* Dialog Actions */
+.field-hint {
+  display: block;
+  margin-top: -12px;
+  color: #64748b;
+  font-size: 12px;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  padding: 0.5rem;
+  gap: 10px;
+  padding: 18px 28px 26px;
+  margin: 0;
+  border-top: 1px solid #e2e8f0;
 }
 
-/* Cancel Button */
-.cancel-button {
-  background-color: #f44336; /* Red color */
-  color: white;
-  margin-right: 1rem;
-  padding: 0.5rem 1rem;
-}
-
-.cancel-button:hover {
-  background-color: #e53935;
-}
-
-/* Submit Button */
+.cancel-button,
 .submit-button {
-  background-color: #4caf50; /* Green color */
-  color: white;
-  padding: 0.5rem 1rem;
+  min-width: 112px;
+  height: 42px;
+  border-radius: 10px;
+  font-weight: 650;
 }
 
-.submit-button:hover {
-  background-color: #388e3c;
+.cancel-button {
+  color: #334155;
+  border-color: #cbd5e1;
+  background: #ffffff;
+
+  &:hover {
+    background: #f8fafc;
+  }
+}
+
+.submit-button {
+  color: #ffffff;
+  background: #059669;
+
+  &:hover {
+    background: #047857;
+  }
+}
+
+.submit-button.reject-button {
+  background: #dc2626;
+
+  &:hover {
+    background: #b91c1c;
+  }
+}
+
+.submit-button.penalty-button {
+  background: #d97706;
+
+  &:hover {
+    background: #b45309;
+  }
+}
+
+@media (max-width: 480px) {
+  .dialog-heading {
+    padding: 22px 20px 16px;
+    gap: 12px;
+  }
+
+  .dialog-content {
+    padding: 4px 20px 18px;
+  }
+
+  .dialog-actions {
+    padding: 16px 20px 20px;
+  }
+
+  .cancel-button,
+  .submit-button {
+    min-width: 0;
+    flex: 1;
+  }
 }

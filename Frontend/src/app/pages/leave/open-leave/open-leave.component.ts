@@ -1,7 +1,5 @@
 import { MatButtonModule } from '@angular/material/button';
 import { Component, inject, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute } from '@angular/router';
 import { NewLeaveService } from '@services/new-leave.service';
@@ -21,7 +19,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 @Component({
   selector: 'app-open-leave',
   standalone: true,
-  imports: [MatCardModule, MatChipsModule, MatIconModule, SafePipe, CommonModule, MatButtonModule, MatProgressSpinnerModule],
+  imports: [MatIconModule, SafePipe, CommonModule, MatButtonModule, MatProgressSpinnerModule],
   templateUrl: './open-leave.component.html',
   styleUrl: './open-leave.component.scss',
   encapsulation: ViewEncapsulation.None
@@ -53,8 +51,15 @@ export class OpenLeaveComponent implements OnInit, OnDestroy{
     if (token) {
       try {
         const u = JSON.parse(token);
-        const d = (u.designationName || u.roleName || '').toLowerCase().trim();
-        if (u.isSuperAdmin || d.includes('hr & administration manager') || d.includes('hr & admin manager') || d.includes('super admin')) {
+        const d = (u.designationName || '').toLowerCase().trim();
+        if (
+          u.isSuperAdmin ||
+          d.includes('hr & administration manager') ||
+          d.includes('hr & admin manager') ||
+          d.includes('super admin') ||
+          d.includes('hr admin') ||
+          d === 'hr & admin assistant'
+        ) {
           this.employeeStat = true;
           return;
         }
@@ -64,23 +69,15 @@ export class OpenLeaveComponent implements OnInit, OnDestroy{
     this.userSub = this.userService.getUserById(userId).subscribe({
       next: (user: any) => {
         const desig = (user?.userPosition?.designation?.designationName || '').toLowerCase().trim();
-        if (desig.includes('hr & administration manager') || desig.includes('hr & admin manager') || desig.includes('super admin')) {
+        if (
+          desig.includes('hr & administration manager') ||
+          desig.includes('hr & admin manager') ||
+          desig.includes('super admin') ||
+          desig.includes('hr admin') ||
+          desig === 'hr & admin assistant'
+        ) {
           this.employeeStat = true;
-        } else {
-          this.checkRoleService(id);
         }
-      },
-      error: () => {
-        this.checkRoleService(id);
-      }
-    });
-  }
-
-  private checkRoleService(id: number) {
-    this.roleSub = this.roleService.getRoleById(id).subscribe((res: Role) => {
-      let roleName = res.abbreviation;
-      if (roleName === 'HR Admin' || roleName === 'Super Admin') {
-        this.employeeStat = true;
       }
     });
   }
@@ -88,16 +85,41 @@ export class OpenLeaveComponent implements OnInit, OnDestroy{
   private leaveService = inject(NewLeaveService);
   leaveSub!: Subscription;
   isLoading: boolean = false;
+  documentUrl?: string;
+  documentLoading: boolean = false;
+  private documentSub?: Subscription;
   leave :Leave
   getLeaveById(id: number, loginId: number){
     this.isLoading = true;
     this.leaveSub = this.leaveService.getLeaveById(id).subscribe((res) => {
       this.leave = res; 
       this.isLoading = false;
-      if(this.leave.user.userpersonal[0].reportingMangerId === loginId){
+      const u: any = this.leave?.user;
+      const rmId =
+        u?.userpersonal?.[0]?.reportingMangerId ??
+        u?.userpersonal?.reportingMangerId ??
+        u?.userPersonal?.reportingMangerId;
+      if (rmId && Number(rmId) === Number(loginId)) {
         this.employeeStat = true;
       }
+      if (this.leave.fileUrl) {
+        this.loadMedicalDocument(id);
+      }
       this.getUserLeaves(this.leave.userId)
+    });
+  }
+
+  loadMedicalDocument(leaveId: number): void {
+    this.documentLoading = true;
+    this.documentSub = this.leaveService.getLeaveDocumentUrl(leaveId).subscribe({
+      next: ({ url }) => {
+        this.documentUrl = url;
+        this.documentLoading = false;
+      },
+      error: () => {
+        this.documentLoading = false;
+        this.snackbar.open('Unable to load the medical document.', 'Close', { duration: 3000 });
+      }
     });
   }
 
@@ -111,13 +133,40 @@ export class OpenLeaveComponent implements OnInit, OnDestroy{
     });
   }
 
+  getLeaveStatusClass(status?: string): string {
+    const normalizedStatus = (status || '').toLowerCase().replace(/\s+/g, '');
+    if (normalizedStatus === 'approved' || normalizedStatus === 'adminapproved') return 'status-approved';
+    if (normalizedStatus === 'rejected') return 'status-rejected';
+    if (normalizedStatus === 'locked') return 'status-locked';
+    if (normalizedStatus === 'unapproved') return 'status-unapproved';
+    return normalizedStatus === 'pending' ? 'status-pending' : 'status-requested';
+  }
+
+  getLeaveTypeIcon(typeName?: string): string {
+    switch ((typeName || '').trim().toLowerCase()) {
+      case 'sick leave': return 'medical_services';
+      case 'lop': return 'trending_down';
+      case 'comp off': return 'event_repeat';
+      case 'maternity leave': return 'child_friendly';
+      default: return 'beach_access';
+    }
+  }
+
+  getLeaveTypeClass(typeName?: string): string {
+    switch ((typeName || '').trim().toLowerCase()) {
+      case 'sick leave': return 'balance-sick';
+      case 'lop': return 'balance-lop';
+      case 'comp off': return 'balance-compoff';
+      default: return 'balance-casual';
+    }
+  }
+
   private readonly snackbar = inject(MatSnackBar);
   private leaveBalSub!: Subscription;
     openDialog(action: string, leaveId: number): void {
-  // If rejecting or marking as unapproved, skip balance check
-  if (action === 'reject' || action === 'unapproved') {
+  if (action === 'reject') {
     this.openNoteDialog(action, leaveId);
-  } else if (action === 'approve') {
+  } else if (action === 'approve' || action === 'approve-lop') {
     this.leaveBalSub = this.leaveService.getLeaveBalance(leaveId).subscribe(
       (res: any) => {
         if (res.leaveType === 'LOP' || res.isSufficient) {
@@ -137,10 +186,12 @@ private openNoteDialog(action: string, leaveId: number): void {
   // Determine the dynamic heading for the dialog
   let dialogHeading = 'Note';
   if (action === 'approve') dialogHeading = 'Approve Note';
-  else if (action === 'unapproved') dialogHeading = 'Unapproved (LOP) Note';
+  else if (action === 'approve-lop') dialogHeading = 'Approve with LOP';
   else if (action === 'reject') dialogHeading = 'Reject Note';
 
   const dialogRef = this.dialog.open(NoteDialogComponent, {
+    width: '440px',
+    maxWidth: 'calc(100vw - 32px)',
     data: {
       action,
       leaveId,
@@ -153,10 +204,8 @@ private openNoteDialog(action: string, leaveId: number): void {
       // Logic to handle the three different paths
       if (action === 'approve') {
         this.approveLeave(leaveId, note);
-      } else if (action === 'unapproved') {
-        // We call approveLeave but pass the note and potentially an extra flag 
-        // OR simply call approveLeave and let the service handle the status.
-        this.processUnapprovedLeave(leaveId, note);
+      } else if (action === 'approve-lop') {
+        this.processApproveWithLOP(leaveId, note);
       } else {
         this.rejectLeave(leaveId, note);
       }
@@ -166,19 +215,21 @@ private openNoteDialog(action: string, leaveId: number): void {
   });
 }
 
-private processUnapprovedLeave(leaveId: number, note: any): void {
+private processApproveWithLOP(leaveId: number, note: string): void {
+  this.isLoading = true;
   const payload = {
     adminNotes: note,
-    status: 'Unapproved' // Explicitly setting the status for the backend
+    applyLOP: true
   };
   
-  // Using your existing service's update method
   this.leaveService.updateLeaveStatus(leaveId, payload).subscribe(
-    (res) => {
+    () => {
+      this.isLoading = false;
       this.snackbar.open('Leave approved with Penalty (LOP)', 'Close', { duration: 3000 });
-      // this.refreshData();
+      this.getLeaveById(leaveId, this.userId);
     },
-    (err) => {
+    () => {
+      this.isLoading = false;
       this.snackbar.open('Error processing request', 'Close', { duration: 3000 });
     }
   );
@@ -208,6 +259,8 @@ private processUnapprovedLeave(leaveId: number, note: any): void {
   private dialogSub!: Subscription;
   private openNoteDialogOLD(action: string, leaveId: number): void {
     const dialogRef = this.dialog.open(NoteDialogComponent, {
+      width: '440px',
+      maxWidth: 'calc(100vw - 32px)',
       data: {
         action,
         leaveId,
@@ -230,9 +283,9 @@ private processUnapprovedLeave(leaveId: number, note: any): void {
   approveLeave(leaveId: any, note: string) {
     const approvalData = { leaveId: leaveId, adminNotes: note };
     this.approveSub = this.leaveService.updateApproveLeaveStatus(approvalData).subscribe(
-      (res) => {
+      (res: any) => {
         this.isLoading = false;
-        this.snackbar.open('Leave approved successfully', '', { duration: 3000 });
+        this.snackbar.open(res?.message || 'Leave approved successfully', '', { duration: 3000 });
         this.getLeaveById(leaveId, this.userId);
       },
       (error) => {
@@ -258,6 +311,7 @@ private processUnapprovedLeave(leaveId: number, note: any): void {
 
   ngOnDestroy(): void {
     this.leaveSub?.unsubscribe();
+    this.documentSub?.unsubscribe();
     this.ulSub?.unsubscribe();
     this.roleSub?.unsubscribe();
     this.userSub?.unsubscribe();

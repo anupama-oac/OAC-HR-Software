@@ -1,37 +1,63 @@
-<div id="confirmationModal" class="modal fade" tabindex="-1" role="dialog" aria-labelledby="confirmationModalLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
-  <div class="modal-dialog modal-confirm">
-      <div class="modal-content">
-          <div class="modal-header">
-              <h4 class="modal-title"  *ngIf="showOkButton">Confirmation</h4>
-              <h4 class="modal-title"  *ngIf="showCancelButton">Alert</h4>
-          </div>
+<section class="leave-alert" [class.success-alert]="showOkButton">
+  <header class="alert-header">
+    <div class="alert-icon">
+      <mat-icon>{{ showOkButton ? 'check' : 'info' }}</mat-icon>
+    </div>
+    <div class="alert-heading">
+      <span class="alert-kicker">Leave application</span>
+      <h2>{{ showOkButton ? 'Request submitted' : 'Action needed' }}</h2>
+    </div>
+  </header>
 
-          <!-- <mat-icon style="font-size: 25px; color: #60c7c1;" *ngIf="showOkButton">check_circle</mat-icon> -->
+  <div class="alert-content">
+    <p class="alert-message">{{ message.message }}</p>
 
-          <div class="modal-body text-center">
-
-            <p>{{ message.message }}</p>
-
-            <br>
-            @if(message.details && message.details.length > 0){
-              <div>
-                <ul>
-                  <li *ngFor="let leave of message.details">
-                    <p><strong>Applied For:</strong> {{ leave.year }} - {{leave.leaveType}}</p>
-                    <span *ngIf="leave.balanceUsed > 0 && leave.leaveType != 'LOP'"><strong> Balance Leaves</strong> - {{leave.balanceLeaves}}</span>
-                    <span *ngIf="leave.balanceUsed > 0 && leave.leaveType != 'LOP'"><strong> Balance Used </strong> - {{leave.balanceUsed}}</span>
-                    <span *ngIf="leave.balanceUsed > 0 && leave.leaveType === 'LOP'"><strong>LOP days</strong> - {{leave.balanceUsed}} </span>
-                  </li>
-                </ul>
+    @if (message.details?.length > 0) {
+      <div class="details-section">
+        <h3>Leave summary</h3>
+        <div class="details-list">
+          @for (leave of message.details; track $index) {
+            <article class="leave-detail">
+              <div class="detail-heading">
+                <span class="leave-type">{{ leave.leaveType }}</span>
+                <span class="year-badge">{{ leave.year }}</span>
               </div>
-            }
-          </div>
 
-
-          <div class="modal-footer justify-content-center">
-            <button type="button" *ngIf="showCancelButton" class="btn btn-secondary" (click)="onCancel()" data-dismiss="modal">Cancel Request</button>
-            <button type="button" *ngIf="showOkButton" class="btn btn-primary" (click)="onOk()">Okay</button>
+              @if (leave.leaveType === 'LOP' && leave.balanceUsed > 0) {
+                <div class="detail-stat lop-stat">
+                  <mat-icon>schedule</mat-icon>
+                  <span><strong>{{ leave.balanceUsed }}</strong> LOP day(s)</span>
+                </div>
+              } @else if (leave.balanceUsed > 0) {
+                <div class="detail-stats">
+                  <div class="detail-stat">
+                    <mat-icon>event_busy</mat-icon>
+                    <span><strong>{{ leave.balanceUsed }}</strong> day(s) used</span>
+                  </div>
+                  <div class="detail-stat">
+                    <mat-icon>event_available</mat-icon>
+                    <span><strong>{{ leave.balanceLeaves }}</strong> day(s) remaining</span>
+                  </div>
+                </div>
+              }
+            </article>
+          }
         </div>
       </div>
+    }
+  </div>
 
-</div>
+  <footer class="alert-actions">
+    @if (showCancelButton) {
+      <button type="button" class="alert-button cancel-button" (click)="onCancel()">
+        Cancel request
+      </button>
+    }
+    @if (showOkButton) {
+      <button type="button" class="alert-button confirm-button" (click)="onOk()">
+        <mat-icon>check</mat-icon>
+        <span>Okay</span>
+      </button>
+    }
+  </footer>
+</section>

@@ -634,6 +634,82 @@
           </div>
         }
 
+        
+        @if (isReportingManager) {
+          <div class="dashboard-panel-card">
+            <div class="panel-header">
+              <div class="panel-title-group">
+                <div class="panel-icon-badge badge-blue">
+                  <mat-icon>groups</mat-icon>
+                </div>
+                <div>
+                  <h3 class="panel-title">Team Leave Requests</h3>
+                  <p class="panel-subtitle">Requested leave from your direct reports</p>
+                </div>
+              </div>
+              <div class="panel-header-actions">
+                <button mat-button class="btn-panel-link" (click)="navigateTo('/login/leave')">
+                  <span>View All ({{ teamPendingLeaves.length }})</span>
+                  <mat-icon>chevron_right</mat-icon>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel-body">
+              @if (teamPendingLeaves.length === 0) {
+                <div class="empty-state-panel">
+                  <div class="empty-icon-wrap icon-success">
+                    <mat-icon>check_circle</mat-icon>
+                  </div>
+                  <h4 class="empty-title">No Pending Team Leaves</h4>
+                  <p class="empty-desc">Your direct reports have no leave requests awaiting review.</p>
+                </div>
+              } @else {
+                <div class="leave-requests-list">
+                  @for (item of dashboardTeamPendingLeaves; track item.id) {
+                    <div class="leave-request-item" (click)="openLeaveDetail(item.id)">
+                      <div class="employee-avatar-wrap">
+                        <div class="avatar-initials">{{ getInitials(item.user?.name) }}</div>
+                      </div>
+
+                      <div class="leave-info-group">
+                        <div class="leave-top-row">
+                          <span class="employee-name">{{ item.user?.name || 'Employee' }}</span>
+                          @if (item.user?.empNo) {
+                            <span class="employee-empid">#{{ item.user.empNo }}</span>
+                          }
+                          <span class="leave-type-chip">{{ item.leaveType?.leaveTypeName || 'Leave' }}</span>
+                        </div>
+
+                        <div class="leave-date-row">
+                          <mat-icon class="inline-icon">date_range</mat-icon>
+                          <span class="leave-dates">
+                            {{ item.startDate | date: 'MMM d' }} – {{ item.endDate | date: 'MMM d, y' }}
+                          </span>
+                          <span class="duration-pill">
+                            {{ getLeaveDuration(item.startDate, item.endDate) }}
+                            {{ getLeaveDuration(item.startDate, item.endDate) === 1 ? 'day' : 'days' }}
+                          </span>
+                        </div>
+
+                        @if (item.notes) {
+                          <p class="leave-notes-preview">"{{ item.notes }}"</p>
+                        }
+                      </div>
+
+                      <div class="leave-action-wrap">
+                        <span class="leave-status-tag" [ngClass]="getLeaveStatusClass(item.status)">
+                          {{ item.status || 'Requested' }}
+                        </span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
         <!-- Card 1: Pending Leave Approvals / My Leave Requests -->
         <div class="dashboard-panel-card">
           <div class="panel-header">

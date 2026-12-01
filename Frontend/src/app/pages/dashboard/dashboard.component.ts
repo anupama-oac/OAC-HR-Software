@@ -80,6 +80,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
   isReportingManager: boolean = false;
   canAccessDraft: boolean = false;
 
+  // Reporting Manager – Team Leave Approvals
+  teamPendingLeaves: any[] = [];
+  isReportingManagerWithLeaves: boolean = false;
+  private teamLeaveSub?: Subscription;
+
+  get dashboardTeamPendingLeaves(): any[] {
+    return this.teamPendingLeaves.slice(0, 6);
+  }
+
   // Finance Manager Expense Approvals State
   pendingExpensesForFinance: any[] = [];
   pendingFinanceExpensesCount: number = 0;
@@ -457,11 +466,39 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.reportingManagerSub?.unsubscribe();
     this.reportingManagerSub = this.usersService.getUserPersonalDetails().subscribe({
       next: (users) => {
-        const rmUsers = (users || []).filter((u: any) => u.reportingMangerId === this.userId);
+        const rmUsers = (users || []).filter((u: any) =>
+          Number(u.reportingMangerId ?? u.reportingManagerId) === Number(this.userId)
+        );
         this.isReportingManager = rmUsers.length > 0;
         this.loadPendingLeaves();
+        if (this.userId) {
+          this.loadTeamPendingLeaves(this.userId);
+        }
       },
-      error: () => {}
+      error: () => {
+        if (this.userId) {
+          this.loadTeamPendingLeaves(this.userId);
+        }
+      }
+    });
+  }
+
+  loadTeamPendingLeaves(rmId: number): void {
+    if (!rmId) return;
+    this.teamLeaveSub?.unsubscribe();
+    this.teamLeaveSub = this.leaveService.getLeavesPaginatedByRm(rmId, '', 1, 50).subscribe({
+      next: (res: any) => {
+        const all: any[] = Array.isArray(res) ? res : (res?.items || []);
+        this.teamPendingLeaves = all.filter((l: any) => {
+          const st = (l.status || '').toLowerCase();
+          return st === 'requested' || st === 'pending';
+        });
+        this.isReportingManagerWithLeaves = this.teamPendingLeaves.length > 0;
+      },
+      error: () => {
+        this.teamPendingLeaves = [];
+        this.isReportingManagerWithLeaves = false;
+      }
     });
   }
 
@@ -1118,5 +1155,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.userLeaveSub?.unsubscribe();
     this.notifSub?.unsubscribe();
     this.expenseSub?.unsubscribe();
+    this.teamLeaveSub?.unsubscribe();
   }
 }

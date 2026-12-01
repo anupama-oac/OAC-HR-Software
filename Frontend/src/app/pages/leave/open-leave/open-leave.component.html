@@ -1,130 +1,223 @@
 @if (leave) {
-  <div class="leave-details-container">
-    <!-- Leave Balance Cards -->
-    <div class="row">
-      @for (leave of userLeaves; track $index) {
-        <div class="col">
-          <mat-card class="leave-card">
-            <mat-card-header>
-              <mat-card-subtitle>{{ leave.leaveType.leaveTypeName }}</mat-card-subtitle>
-              <mat-chip-set style="margin-left: auto;">
-                <mat-chip color="primary" highlighted="true" class="info-chip">
-                  <mat-icon class="icon-sm">numbers</mat-icon>
-                  {{ leave.leaveBalance }}
-                </mat-chip>
-              </mat-chip-set>
-            </mat-card-header>
-          </mat-card>
+  <main class="leave-details-container">
+    <header class="details-page-header">
+      <div class="page-heading">
+        <div class="page-heading-icon">
+          <mat-icon>event_note</mat-icon>
         </div>
-      }
-    </div>
+        <div>
+          <span class="page-eyebrow">Leave management</span>
+          <h1>Leave request details</h1>
+          <p>Review the request, leave balance, and selected sessions.</p>
+        </div>
+      </div>
+      <div class="request-status-group">
+        <span class="request-id">Request #{{ leave.id }}</span>
+        <span class="request-status" [ngClass]="getLeaveStatusClass(leave.status)">
+          <span class="status-dot"></span>
+          {{ leave.status }}
+        </span>
+      </div>
+    </header>
 
-    <br>
-
-    <!-- Leave Details Card -->
-    <mat-card class="leave-card">
-      <mat-card-content class="form-wrapper">
-        <!-- Employee and Leave Type -->
-        <div class="detail-row">
-          <div class="detail-column">
-            <strong>Employee:</strong> {{ leave.user.name }}
+    @if (userLeaves.length > 0) {
+      <section class="balance-section">
+        <div class="section-heading">
+          <div class="section-heading-icon">
+            <mat-icon>account_balance_wallet</mat-icon>
           </div>
-          <div class="detail-column">
-            <strong>Leave Type:</strong> {{ leave.leaveType.leaveTypeName }}
+          <div>
+            <h2>Available leave balance</h2>
+            <p>Current entitlements for {{ leave.user?.name || 'this employee' }}</p>
           </div>
         </div>
 
-        <!-- Start and End Dates -->
-        <div class="detail-row">
-          <div class="detail-column">
-            <strong>Start Date:</strong> {{ leave.startDate | date: 'dd-MM-yyyy' }}
-          </div>
-          <div class="detail-column">
-            <strong>End Date:</strong> {{ leave.endDate | date: 'dd-MM-yyyy' }}
-          </div>
+        <div class="balance-grid">
+          @for (userLeave of userLeaves; track userLeave.id) {
+            <article class="balance-card" [ngClass]="getLeaveTypeClass(userLeave.leaveType?.leaveTypeName)">
+              <div class="balance-type-icon">
+                <mat-icon>{{ getLeaveTypeIcon(userLeave.leaveType?.leaveTypeName) }}</mat-icon>
+              </div>
+              <div class="balance-copy">
+                <span class="balance-type">{{ userLeave.leaveType?.leaveTypeName || 'Leave' }}</span>
+                <span class="balance-caption">
+                  {{ userLeave.leaveType?.leaveTypeName === 'LOP' ? 'LOP deducted' : 'Available balance' }}
+                </span>
+              </div>
+              <div class="balance-value">
+                <strong>
+                  {{ userLeave.leaveType?.leaveTypeName === 'LOP' ? (userLeave.takenLeaves || 0) : (userLeave.leaveBalance || 0) }}
+                </strong>
+                <span>days</span>
+              </div>
+            </article>
+          }
         </div>
+      </section>
+    }
 
-        <!-- No of Days and Reason -->
-        <div class="detail-row">
-          <div class="detail-column">
-            <strong>No Of Days:</strong> {{ leave.noOfDays }}
-          </div>
-          <div class="detail-column">
-            <strong>Reason:</strong> {{ leave.notes }}
-          </div>
+    <section class="request-card">
+      <div class="request-card-header">
+        <div>
+          <span class="page-eyebrow">Request overview</span>
+          <h2>{{ leave.leaveType?.leaveTypeName || 'Leave' }}</h2>
         </div>
+        <span class="duration-badge">
+          <mat-icon>schedule</mat-icon>
+          {{ leave.noOfDays }} {{ leave.noOfDays === 1 ? 'day' : 'days' }}
+        </span>
+      </div>
 
-        <!-- Admin Notes -->
-        <div class="detail-row">
-          <div class="detail-column">
-            <strong>Notes:</strong> {{ leave.adminNotes }}
-          </div>
-        </div>
-
-        <!-- File Upload for Sick Leave Over 3 Days -->
-        @if (leave.fileUrl) {
-          <div class="col">
-            <div fxLayout="row" fxLayoutGap="16px" fxLayoutAlign="center center">
-              <iframe [src]="leave.fileUrl | safe" width="100%" height="300px"></iframe>
+      <div class="request-content">
+        <div class="request-info-grid">
+          <div class="info-item employee-info">
+            <span class="info-icon"><mat-icon>person</mat-icon></span>
+            <div class="info-copy">
+              <span class="info-label">Employee</span>
+              <strong class="info-value">{{ leave.user?.name || 'Employee' }}</strong>
+              @if (leave.user?.empNo) {
+                <span class="info-hint">Employee ID · {{ leave.user.empNo }}</span>
+              }
             </div>
           </div>
-        }
 
-        <!-- Leave Sessions -->
-        <div>
-          @for (item of leave.leaveDates; track $index) {
-            <div class="leave-session-card">
-              <div class="leave-session-row">
-                <mat-card-title>{{ item.date | date: 'dd-MM-yyyy' }}</mat-card-title>
-                <div><strong>Session 1:</strong> {{ item.session1 ? 'Yes' : 'No' }}</div>
-                <div><strong>Session 2:</strong> {{ item.session2 ? 'Yes' : 'No' }}</div>
-              </div>
+          <div class="info-item">
+            <span class="info-icon"><mat-icon>event</mat-icon></span>
+            <div class="info-copy">
+              <span class="info-label">Start date</span>
+              <strong class="info-value">{{ leave.startDate | date: 'dd MMM yyyy' }}</strong>
+            </div>
+          </div>
+
+          <div class="info-item">
+            <span class="info-icon"><mat-icon>event_available</mat-icon></span>
+            <div class="info-copy">
+              <span class="info-label">End date</span>
+              <strong class="info-value">{{ leave.endDate | date: 'dd MMM yyyy' }}</strong>
+            </div>
+          </div>
+
+          <div class="info-item">
+            <span class="info-icon"><mat-icon>category</mat-icon></span>
+            <div class="info-copy">
+              <span class="info-label">Leave type</span>
+              <strong class="info-value">{{ leave.leaveType?.leaveTypeName || 'Leave' }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="request-note-grid">
+          <div class="note-panel">
+            <span class="info-label">Reason for leave</span>
+            <p>{{ leave.notes || 'No reason provided.' }}</p>
+          </div>
+          @if (leave.adminNotes) {
+            <div class="note-panel admin-note">
+              <span class="info-label">Review note</span>
+              <p>{{ leave.adminNotes }}</p>
             </div>
           }
         </div>
-      </mat-card-content>
 
-      <br>
+        @if (leave.fileUrl) {
+          <section class="document-section">
+            <div class="subsection-heading">
+              <span class="info-icon"><mat-icon>description</mat-icon></span>
+              <div>
+                <h3>Supporting document</h3>
+                <p>Attached certificate or leave documentation</p>
+              </div>
+            </div>
+            @if (documentUrl) {
+              <iframe [src]="documentUrl | safe" title="Leave supporting document"></iframe>
+            } @else if (documentLoading) {
+              <p>Loading medical document…</p>
+            } @else {
+              <button mat-stroked-button type="button" (click)="loadMedicalDocument(leave.id)">
+                <mat-icon>refresh</mat-icon>
+                Load medical document
+              </button>
+            }
+          </section>
+        }
 
-      <!-- Approve/Reject Buttons -->
+        @if (leave.leaveDates?.length) {
+          <section class="sessions-section">
+            <div class="subsection-heading">
+              <span class="info-icon"><mat-icon>date_range</mat-icon></span>
+              <div>
+                <h3>Requested sessions</h3>
+                <p>Dates and half-day sessions included in this request</p>
+              </div>
+              <span class="session-count">{{ leave.leaveDates.length }} {{ leave.leaveDates.length === 1 ? 'date' : 'dates' }}</span>
+            </div>
+
+            <div class="session-list">
+              @for (item of leave.leaveDates; track $index) {
+                <article class="leave-session-card">
+                  <div class="session-date">
+                    <mat-icon>calendar_today</mat-icon>
+                    <strong>{{ item.date | date: 'EEE, dd MMM yyyy' }}</strong>
+                  </div>
+                  <div class="session-tags">
+                    <span class="session-tag" [class.session-active]="item.session1">
+                      <mat-icon>{{ item.session1 ? 'check_circle' : 'remove_circle_outline' }}</mat-icon>
+                      Session 1 · AM
+                    </span>
+                    <span class="session-tag" [class.session-active]="item.session2">
+                      <mat-icon>{{ item.session2 ? 'check_circle' : 'remove_circle_outline' }}</mat-icon>
+                      Session 2 · PM
+                    </span>
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+      </div>
+
       @if (employeeStat) {
-        <td (click)="$event.stopPropagation()">
-          <ng-container>
+        <footer class="request-actions" (click)="$event.stopPropagation()">
+          <div class="actions-copy">
+            <strong>Review this request</strong>
+            <span>Choose an action to update its status.</span>
+          </div>
+          <div class="action-buttons">
             <button
-              mat-fab extended
+              mat-flat-button
               class="approve-button"
               (click)="openDialog('approve', leave.id)"
-              [disabled]="leave.status === 'Approved' || leave.status === 'AdminApproved' || leave.status === 'Locked'"
-            >
-              Approve
+              [disabled]="leave.status === 'Approved' || leave.status === 'AdminApproved' || leave.status === 'Locked' || leave.status === 'Unapproved'">
+              <mat-icon>check</mat-icon>
+              <span>Approve</span>
             </button>
-            &nbsp;
-             @if (leave.status !== 'Approved' && leave.status !== 'AdminApproved' && leave.status !== 'Rejected') {
-                    <button mat-flat-button class="action-btn" style="background-color: #424242; color: white;"
-                      (click)="openDialog('unapproved', leave.id)"
-                      [disabled]="leave.status === 'Locked' || leave.status === 'Unapproved' || leave.notes?.includes('Penalty')">
-                      <mat-icon style="font-size: 18px; margin-right: 4px;">person_off</mat-icon>
-                      Approve with Penalty
-                    </button>
-                    }
-                    &nbsp;
+            @if (leave.status !== 'Approved' && leave.status !== 'AdminApproved' && leave.status !== 'Rejected') {
+              <button
+                mat-stroked-button
+                class="lop-button"
+                (click)="openDialog('approve-lop', leave.id)"
+                [disabled]="leave.status === 'Locked' || leave.status === 'Unapproved' || leave.notes?.includes('Penalty')">
+                <mat-icon>trending_down</mat-icon>
+                <span>Approve with LOP</span>
+              </button>
+            }
             <button
-              mat-fab extended
+              mat-stroked-button
               class="reject-button"
-              color="warn"
               (click)="openDialog('reject', leave.id)"
-              [disabled]="leave.status === 'Rejected' || leave.status === 'AdminApproved' || leave.status === 'Locked'"
-            >
-              Reject
+              [disabled]="leave.status === 'Rejected' || leave.status === 'AdminApproved' || leave.status === 'Locked'">
+              <mat-icon>close</mat-icon>
+              <span>Reject</span>
             </button>
-          </ng-container>
-        </td>
+          </div>
+        </footer>
       }
-    </mat-card>
-  </div>
+    </section>
+  </main>
 }
-@if(isLoading) {
-  <div fxLayout="column" fxLayoutAlign="center center" class="user-spinner">
-      <mat-spinner color="primary"></mat-spinner>
+
+@if (isLoading) {
+  <div class="user-spinner">
+    <mat-spinner color="primary"></mat-spinner>
   </div>
 }

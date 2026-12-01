@@ -454,7 +454,8 @@
 
       .table-responsive {
         width: 100%;
-        overflow-x: auto;
+        min-width: 0;
+        overflow-x: hidden;
       }
     }
   }
@@ -462,6 +463,9 @@
   // --- Modern Leave Table ---
   .modern-leave-table {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
     font-size: 13px;
@@ -471,51 +475,57 @@
       border-bottom: 1px solid #e2e8f0;
 
       th {
-        padding: 12px 14px;
-        font-size: 11px;
+        padding: 10px 8px;
+        font-size: 10px;
         font-weight: 700;
         color: #475569;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
 
         &.th-id {
-          width: 60px;
+          width: 5%;
         }
         &.th-dates {
-          min-width: 170px;
+          width: 15%;
         }
         &.th-type {
-          min-width: 160px;
+          width: 12%;
         }
         &.th-user {
-          min-width: 160px;
+          width: 12%;
         }
         &.th-reason {
-          min-width: 180px;
-          max-width: 240px;
+          width: 13%;
         }
         &.th-created {
-          width: 120px;
+          width: 9%;
         }
         &.th-upload {
-          width: 100px;
+          width: 8%;
           text-align: center;
         }
         &.th-penalty {
-          min-width: 140px;
+          width: 10%;
         }
         &.th-workflow {
-          min-width: 220px;
+          width: 12%;
         }
         &.th-manage {
-          width: 90px;
+          width: 7%;
           text-align: center;
         }
       }
     }
 
     tbody {
+      td {
+        min-width: 0;
+        padding: 9px 8px !important;
+        overflow-wrap: anywhere;
+      }
+
       .leave-row {
         border-bottom: 1px solid #f1f5f9;
         cursor: pointer;
@@ -898,21 +908,29 @@
         .td-workflow {
           .workflow-btn-group {
             display: flex;
-            align-items: center;
-            gap: 6px;
+            align-items: flex-start;
+            gap: 4px;
             flex-wrap: wrap;
+            min-width: 0;
 
             .btn-flow {
-              height: 30px;
-              padding: 0 10px;
+              min-width: 0;
+              max-width: 100%;
+              height: 28px;
+              padding: 0 6px;
               border-radius: 6px;
-              font-size: 11px;
+              font-size: 10px;
               font-weight: 700;
               display: inline-flex;
               align-items: center;
               gap: 3px;
               color: #ffffff;
               transition: all 0.18s ease;
+              white-space: normal;
+
+              span {
+                overflow-wrap: anywhere;
+              }
 
               mat-icon {
                 font-size: 14px;
@@ -949,6 +967,7 @@
                 cursor: not-allowed;
               }
             }
+
           }
         }
 
@@ -991,6 +1010,71 @@
           }
         }
       }
+    }
+
+    &.active-leave-table.manager-table {
+      thead th:nth-child(1) { width: 4%; }
+      thead th:nth-child(2) { width: 14%; }
+      thead th:nth-child(3) { width: 11%; }
+      thead th:nth-child(4) { width: 11%; }
+      thead th:nth-child(5) { width: 12%; }
+      thead th:nth-child(6) { width: 9%; }
+      thead th:nth-child(7) { width: 7%; }
+      thead th:nth-child(8) { width: 10%; }
+      thead th:nth-child(9) { width: 14%; }
+      thead th:nth-child(10) { width: 8%; }
+    }
+
+    &.active-leave-table.employee-table {
+      thead th:nth-child(1) { width: 5%; }
+      thead th:nth-child(2) { width: 20%; }
+      thead th:nth-child(3) { width: 17%; }
+      thead th:nth-child(4) { width: 20%; }
+      thead th:nth-child(5) { width: 14%; }
+      thead th:nth-child(6) { width: 10%; }
+      thead th:nth-child(7) { width: 14%; }
+    }
+
+    &.historical-leave-table.manager-table {
+      thead th:nth-child(1) { width: 5%; }
+      thead th:nth-child(2) { width: 22%; }
+      thead th:nth-child(3) { width: 14%; }
+      thead th:nth-child(4) { width: 12%; }
+      thead th:nth-child(5) { width: 17%; }
+      thead th:nth-child(6) { width: 11%; }
+      thead th:nth-child(7) { width: 9%; }
+      thead th:nth-child(8) { width: 10%; }
+    }
+
+    &.historical-leave-table.employee-table {
+      thead th:nth-child(1) { width: 6%; }
+      thead th:nth-child(2) { width: 23%; }
+      thead th:nth-child(3) { width: 16%; }
+      thead th:nth-child(4) { width: 21%; }
+      thead th:nth-child(5) { width: 14%; }
+      thead th:nth-child(6) { width: 9%; }
+      thead th:nth-child(7) { width: 11%; }
+    }
+
+    &.team-approvals-table.manager-table {
+      thead th:nth-child(1) { width: 5%; }
+      thead th:nth-child(2) { width: 19%; }
+      thead th:nth-child(3) { width: 12%; }
+      thead th:nth-child(4) { width: 13%; }
+      thead th:nth-child(5) { width: 17%; }
+      thead th:nth-child(6) { width: 11%; }
+      thead th:nth-child(7) { width: 9%; }
+      thead th:nth-child(8) { width: 14%; }
+    }
+
+    &.team-approvals-table.team-lead-table {
+      thead th:nth-child(1) { width: 6%; }
+      thead th:nth-child(2) { width: 23%; }
+      thead th:nth-child(3) { width: 14%; }
+      thead th:nth-child(4) { width: 15%; }
+      thead th:nth-child(5) { width: 20%; }
+      thead th:nth-child(6) { width: 12%; }
+      thead th:nth-child(7) { width: 10%; }
     }
 
     // Empty State Row

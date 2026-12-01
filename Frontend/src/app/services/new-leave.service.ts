@@ -76,6 +76,10 @@ updateLeaveStatus(id: number, payload: any): Observable<any> {
     return this.http.get<Leave>(`${this.apiUrl}/leave/${id}`);
   }
 
+  getLeaveDocumentUrl(id: number): Observable<{ url: string }> {
+    return this.http.get<{ url: string }>(`${this.apiUrl}/leave/${id}/document`);
+  }
+
   getUserLeaveByUser(id: number){
     return this.http.get<UserLeave[]>(`${this.apiUrl}/userLeave/byuser/${id}`);
   }
