@@ -332,14 +332,14 @@ export class LeaveComponent implements OnInit, OnDestroy {
   }
 
   public getLeaves(): void {
-    console.log(this.employeeStat);
-    
     this.isLoading = true;
     this.leaveSub = this.leaveService
       .getLeavesPaginated(this.value, this.searchText, this.currentPage, this.pageSize)
       .subscribe({
         next: (res: any) => {
           this.leaves = res.items || [];
+          console.log(this.leaves);
+          
           this.applyStatusFilter();
           this.totalItems = res.count || 0;
           this.isLoading = false;

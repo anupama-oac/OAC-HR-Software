@@ -20,6 +20,20 @@ const { resolveHostname } = require('nodemailer/lib/shared');
 // const TeamMember = require('../../users/models/teamMember');
 // const { User } = require('../../auth-service/models');
 
+const populateLeaveUsers = async (leaves) => {
+  const userIds = [...new Set(leaves.map((leave) => Number(leave.userId)).filter(Number.isInteger))];
+  const users = await Promise.all(userIds.map((userId) => authService.getUserById(userId)));
+  const usersById = new Map(users.map((user) => [Number(user.id), user]));
+
+  return leaves.map((leave) => {
+    const leaveData = leave.toJSON();
+    return {
+      ...leaveData,
+      user: usersById.get(Number(leaveData.userId)) || { id: leaveData.userId },
+    };
+  });
+};
+
 // --------------------------------------------------------LEAVE REQUESTING------------------------------------------------------------
 
 exports.createEmployeeLeave = async (req, res) => {
@@ -461,25 +475,14 @@ exports.getLeavesByUserId = async (req, res) => {
   try {
     const userId = req.params.userId;
 
-    // 1. 🚫 Removed the breaking authService.getUserById(userId) check completely
-
     let whereClause = { userId, status: { [Op.ne]: 'Locked' } };
-    // ... your paging/searching logic ...
 
     const leave = await Leave.findAll({
       where: whereClause,
       include: [{ model: LeaveType, as: 'leaveType', attributes: ['id', 'leaveTypeName'] }]
     });
 
-    // 2. Map the records safely using the user data already available from the JWT token
-    const leavesWithUser = leave.map(record => {
-      const plainRecord = record.get({ plain: true });
-      plainRecord.user = { 
-        name: req.user?.name || 'User', 
-        empNo: req.user?.empNo || 'N/A' 
-      };
-      return plainRecord;
-    });
+    const leavesWithUser = await populateLeaveUsers(leave);
 
     return res.json(leavesWithUser);
   } catch (error) {
@@ -490,17 +493,6 @@ exports.getLeavesByUserId = async (req, res) => {
 exports.getLockedLeavesByUserId = async(req,res)=>{
   try {
     const userId = req.params.userId;
-
-    // const user = await User.findByPk(userId);
-    // if (!user) {
-    //   return res.json({ message: 'User not found' });
-    // }
-
-    const user = await authService.getUserById(userId);
-    if (!user) {
-      return res.json({ message: 'User not found' });
-    } 
-
 
     let whereClause = {
       userId: userId,
@@ -538,17 +530,18 @@ exports.getLockedLeavesByUserId = async(req,res)=>{
         }
       ]
     });
+    const leavesWithUsers = await populateLeaveUsers(leave);
 
     const totalCount = await Leave.count({ where: whereClause });
 
     if (req.query.page !== 'undefined' && req.query.pageSize !== 'undefined') {
       const response = {
         count: totalCount,
-        items: leave,
+        items: leavesWithUsers,
       };
       res.json(response);
     } else {
-      res.json(leave);
+      res.json(leavesWithUsers);
     }
   } catch (error) {
     res.send(error.message);
@@ -570,12 +563,6 @@ exports.getRequestedLeaves = async(req,res)=>{
       limit,
       offset,
       include: [
-        // {
-        //   model: User,
-        //   as: 'user',
-        //   attributes: ['name'],
-        //   required: true,
-        // },
         {
           model: LeaveType,
           as: 'leaveType',
@@ -584,17 +571,18 @@ exports.getRequestedLeaves = async(req,res)=>{
         }
       ]
     });
+    const leavesWithUsers = await populateLeaveUsers(leave);
 
     const totalCount = await Leave.count({ where: { status: 'Requested' } });
 
     if (typeof req.query.page !== 'undefined' && typeof req.query.pageSize !== 'undefined') {
       const response = {
         count: totalCount,
-        items: leave,
+        items: leavesWithUsers,
       };
       res.json(response);
     } else {
-      res.json(leave);
+      res.json(leavesWithUsers);
     }
   } catch (error) {
     res.send(error.message);
@@ -656,6 +644,7 @@ exports.findAllLeaves = async (req, res) => {
         ]
       }
     });
+    const leavesWithUsers = await populateLeaveUsers(leave);
 
     const totalCount = await Leave.count({
       where: {
@@ -666,9 +655,9 @@ exports.findAllLeaves = async (req, res) => {
     });
 
     if (typeof req.query.page !== 'undefined' && typeof req.query.pageSize !== 'undefined') {
-      res.json({ count: totalCount, items: leave });
+      res.json({ count: totalCount, items: leavesWithUsers });
     } else {
-      res.json(leave);
+      res.json(leavesWithUsers);
     }
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -721,6 +710,7 @@ exports.findAllLockedLeaves = async(req,res)=>{
         ]
       }
     });
+    const leavesWithUsers = await populateLeaveUsers(leave);
 
     const totalCount = await Leave.count({
       where: {
@@ -731,11 +721,11 @@ exports.findAllLockedLeaves = async(req,res)=>{
     if (typeof req.query.page !== 'undefined' && typeof req.query.pageSize !== 'undefined') {
       const response = {
         count: totalCount,
-        items: leave,
+        items: leavesWithUsers,
       };
       res.json(response);
     } else {
-      res.json(leave);
+      res.json(leavesWithUsers);
     }
   } catch (error) {
     res.send(error.message);
