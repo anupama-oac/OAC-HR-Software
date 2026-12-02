@@ -31,6 +31,10 @@ const Announcement = sequelize.define('announcement', {
     type: DataTypes.DATEONLY,
     allowNull: true,
   },
+  createdBy: {
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
 }, {
   freezeTableName: true,
   timestamps: true,

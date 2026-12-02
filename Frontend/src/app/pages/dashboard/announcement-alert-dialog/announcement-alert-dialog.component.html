@@ -1,0 +1,45 @@
+<div class="announcement-dialog">
+  <header class="announcement-header">
+    <mat-icon aria-hidden="true">campaign</mat-icon>
+    <div>
+      <h2 mat-dialog-title>Company Announcements</h2>
+      <p>Please review the latest updates.</p>
+    </div>
+  </header>
+
+  <mat-dialog-content>
+    <div class="announcement-list">
+      @for (announcement of data.announcements; track announcement.id) {
+        <article class="announcement-item">
+          <span class="announcement-type">{{ announcement.type || 'INFO' }}</span>
+          <p>{{ announcement.message }}</p>
+          @if (announcement.createdBy) {
+            <small class="announcement-author">Posted by {{ announcement.createdBy }}</small>
+          }
+          @if (announcement.startDate || announcement.endDate) {
+            <small>
+              @if (announcement.startDate) {
+                {{ announcement.startDate | date:'mediumDate' }}
+              }
+              @if (announcement.startDate && announcement.endDate) {
+                &ndash;
+              }
+              @if (announcement.endDate) {
+                {{ announcement.endDate | date:'mediumDate' }}
+              }
+            </small>
+          }
+          @if (announcement.fileUrl) {
+            <a [href]="announcement.fileUrl" target="_blank" rel="noopener noreferrer">
+              View attachment
+            </a>
+          }
+        </article>
+      }
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-flat-button color="primary" type="button" (click)="close()">Got it</button>
+  </mat-dialog-actions>
+</div>

@@ -75,7 +75,8 @@ exports.add = async (req, res) => {
       fileUrl: fileUrl || null,
       dismissible: dismissible !== undefined ? dismissible : true,
       startDate: startDate || null,
-      endDate: endDate || null
+      endDate: endDate || null,
+      createdBy: req.user.name
     });
 
     return res.status(200).json(announcement);

@@ -9,7 +9,28 @@
 }
 
 .sidenav-header{
-    padding: 0 10px !important;
+    padding: 0 14px !important;
+    background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%) !important;
+
+    .small-logo {
+        height: 38px;
+        padding: 0 14px !important;
+        border: 1px solid rgba(255, 255, 255, 0.7);
+        border-radius: 11px;
+        background: #ffffff !important;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+        color: #1e3a8a !important;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        line-height: 38px;
+        transition: box-shadow 0.2s ease, transform 0.2s ease;
+
+        &:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 14px rgba(15, 23, 42, 0.2);
+        }
+    }
 }
 
 .user-block{
@@ -17,25 +38,65 @@
     position: relative;  
     z-index: 1; 
     overflow: hidden;  
+    background: linear-gradient(145deg, #ffffff 0%, #f1f5ff 100%);
+
     img{
-        width: 80px; 
-        border: 1px solid rgba(0, 0, 0, 0.2);
+        width: 62px;
+        height: 62px;
+        object-fit: cover;
+        border: 3px solid #ffffff;
         border-radius: 50%;       
+        box-shadow: 0 3px 10px rgba(30, 58, 138, 0.18);
     }
+
     .user-info-wrapper{
-        padding: 0 6px;
-        margin: 6px 0;
+        gap: 12px;
+        padding: 0 12px;
+        margin: 12px 0 8px;
         width: 100%;
+
         .user-info{
-            text-align: center;
+            min-width: 0;
+            text-align: left;
+
             .name{
-                font-size: 15px
+                margin: 0 0 3px;
+                overflow: hidden;
+                color: #0f172a;
+                font-size: 14px;
+                font-weight: 700;
+                text-overflow: ellipsis;
+                white-space: nowrap;
             }
+
             .position{
-                font-size: 13px;
+                margin: 0;
+                color: #64748b;
+                font-size: 11px;
+                font-weight: 500;
+                line-height: 1.4;
             }
         }
     } 
+
+    .w-100 {
+        gap: 8px;
+        padding: 0 12px 10px;
+
+        .mat-mdc-icon-button {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            color: #475569;
+            transition: background-color 0.2s ease, color 0.2s ease;
+
+            &:hover {
+                background: #e0e7ff;
+                color: #1d4ed8;
+            }
+        }
+    }
+
     &.show{
         height: $sidenav-user-block-height;
     }      
@@ -43,9 +104,21 @@
  
 ng-scrollbar.sidenav-menu-outer {
     height: calc(100% - #{$toolbar-height});
+    background: #f8fafc;
+
     &.user-block-show{        
         height: calc(100% - #{$toolbar-height + $sidenav-user-block-height}); 
     }  
+}
+
+.app.mini .user-block {
+    .user-info-wrapper {
+        margin: 8px 0;
+    }
+
+    img {
+        height: 52px;
+    }
 }
 
 .primary {

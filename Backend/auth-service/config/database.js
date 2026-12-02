@@ -76,6 +76,10 @@ const connectDB = async () => {
       console.log('🔄 Auth Service: Missing database tables created.');
     }
 
+    await sequelize.query(
+      'ALTER TABLE "announcement" ADD COLUMN IF NOT EXISTS "createdBy" VARCHAR(255)'
+    );
+
     await syncAllPostgresSequences();
   } catch (error) {
     console.error('❌ Auth Service: Database connection failed:', error);

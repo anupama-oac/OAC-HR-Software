@@ -6,6 +6,7 @@ export interface Announcement {
   dismissible?: boolean;
   startDate?: string | null;
   endDate?: string | null;
+  createdBy?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

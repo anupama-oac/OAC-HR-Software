@@ -386,7 +386,7 @@ users:User;
   }
 
   openProfile(){
-    this.router.navigateByUrl('login/profile')
+    this.router.navigate(['/login/users/view', this.userId]);
   }
 
   openChat(){
