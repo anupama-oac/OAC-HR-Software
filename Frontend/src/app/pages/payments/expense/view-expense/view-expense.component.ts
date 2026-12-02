@@ -32,11 +32,11 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
     const user = JSON.parse(token)
     this.userId =  user.id
 
-    this.getRoleById(user.role)
+    this.evaluatePermissions(user.designationName, user);
+    this.checkUserPosition(this.userId);
   }
 
   private usersService = inject(UsersService);
-  roleSub!: Subscription;
   userSub?: Subscription;
   roleName: string = '';
   canViewAllExpenses: boolean = false;
@@ -44,27 +44,6 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
   isSuperAdmin: boolean = false;
   isFinanceManager: boolean = false;
   isOperationsManager: boolean = false;
-
-  getRoleById(id: number){
-    const token: any = localStorage.getItem('token');
-    let tokenUser: any = null;
-    if (token) {
-      try {
-        tokenUser = JSON.parse(token);
-        // this.evaluatePermissions(tokenUser?.designationName, tokenUser);
-      } catch (e) {}
-    }
-
-    this.roleSub = this.invoiceService.getRoleById(id).subscribe({
-      next: (role) => {
-        this.evaluatePermissions(role?.roleName, tokenUser);
-        this.checkUserPosition(this.userId);
-      },
-      error: () => {
-        this.checkUserPosition(this.userId);
-      }
-    });
-  }
 
   private checkUserPosition(userId: number) {
     this.userSub?.unsubscribe();
@@ -214,7 +193,6 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
       ? this.expenseService.getExpense() 
       : this.expenseService.getExpenseByUser(this.filterValue, this.currentPage, this.pageSize, this.isFlow);
 
-    this.roleSub?.unsubscribe();
     this.userSub?.unsubscribe();
     this.expenseSub?.unsubscribe();
     this.expenseSub = fetchObservable.subscribe({

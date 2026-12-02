@@ -14,7 +14,6 @@ import { LoginService } from '@services/login.service';
 import { MatOptionModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
-import { RoleService } from '@services/role.service';
 import { SafePipe } from '../../../common/pipes/safe.pipe';
 import { CommonModule } from '@angular/common';
 import { User } from '../../../common/interfaces/users/user';
@@ -34,7 +33,6 @@ import { environment } from '../../../../environments/environment';
 export class ExpenseComponent implements OnInit, OnDestroy {
   id: number;
   private route = inject(ActivatedRoute);
-  private roleService = inject(RoleService);
 
   ngOnInit(): void {
     this.id = this.route.snapshot.params['id'];
@@ -50,7 +48,10 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     if (user) {
       this.loggedInUserId = user.id;
       this.expenseForm.patchValue({ userId: user.id });
-      this.getRoleById(user.role);
+      this.roleName = user.designationName || user.roleName || '';
+      this.evaluatePermissions(this.roleName, user.designationName, user);
+      this.checkUserPosition(this.loggedInUserId);
+      this.getAM();
     }
 
     this.userIdSub = this.expenseForm.get('userId')?.valueChanges.subscribe(userId => {
@@ -87,7 +88,6 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     });
   }
 
-  roleSub!: Subscription;
   roleName: string = '';
 
   private evaluatePermissions(roleName?: string, designationName?: string, rawUser?: any) {
@@ -169,33 +169,6 @@ export class ExpenseComponent implements OnInit, OnDestroy {
       },
       error: () => {}
     });
-  }
-
-  getRoleById(id: number){
-    const token: any = localStorage.getItem('token');
-    let tokenUser: any = null;
-    if (token) {
-      try {
-        tokenUser = JSON.parse(token);
-        this.evaluatePermissions(tokenUser?.roleName, tokenUser?.designationName, tokenUser);
-      } catch (e) {}
-    }
-
-    if (id) {
-      this.roleSub = this.roleService.getRoleById(id).subscribe({
-        next: (role) => {
-          this.roleName = role?.roleName || '';
-          this.evaluatePermissions(role?.roleName, tokenUser?.designationName, tokenUser);
-          this.checkUserPosition(this.loggedInUserId);
-        },
-        error: () => {
-          this.checkUserPosition(this.loggedInUserId);
-        }
-      });
-    } else {
-      this.checkUserPosition(this.loggedInUserId);
-    }
-    this.getAM();
   }
 
   private fb = inject(FormBuilder)
@@ -483,7 +456,6 @@ export class ExpenseComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.roleSub?.unsubscribe();
     this.userSub?.unsubscribe();
     this.pettyCashSub?.unsubscribe();
     this.piSub?.unsubscribe();

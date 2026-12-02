@@ -49,6 +49,7 @@ export class LoginComponent {
           // Trigger celebration wish popup on fresh employee login
           sessionStorage.setItem('oac_show_login_celebration_popup', 'true');
           sessionStorage.removeItem('oac_login_celebration_popup_shown');
+          sessionStorage.setItem('oac_show_login_announcements', 'true');
 
           const token: any = localStorage.getItem('token');
           const user = JSON.parse(token);

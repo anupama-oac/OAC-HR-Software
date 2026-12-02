@@ -12,7 +12,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterModule } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, take } from 'rxjs';
 
 import { AnnouncementsService } from '@services/announcements.service';
 import { HolidayService } from '@services/holiday.service';
@@ -27,6 +27,7 @@ import {
   CelebrationPopupItem,
   CelebrationWishDialogComponent
 } from './celebration-wish-dialog/celebration-wish-dialog.component';
+import { AnnouncementAlertDialogComponent } from './announcement-alert-dialog/announcement-alert-dialog.component';
 import { Announcement } from '../../common/interfaces/announcement';
 import { Role } from '../../common/interfaces/users/role';
 import { ExpensesService } from '@services/expenses.service';
@@ -132,6 +133,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private birthdaysLoaded = false;
   private joiningsLoaded = false;
   private hasAutoOpenedCelebrationPopup = false;
+  private hasPendingLoginAnnouncementPopup = false;
 
   // Subscriptions
   private roleSub?: Subscription;
@@ -148,6 +150,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private notifSub?: Subscription;
 
   ngOnInit(): void {
+    this.hasPendingLoginAnnouncementPopup =
+      sessionStorage.getItem('oac_show_login_announcements') === 'true';
     this.initGreeting();
     this.loadUserData();
     this.loadDashboardData();
@@ -204,7 +208,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get isHrOrSuperAdmin(): boolean {
-    return this.roleName === 'SUPER ADMIN' || this.roleName === 'HR ADMIN';
+    return this.roleName.toLowerCase() === 'super admin' || this.roleName.toLowerCase() === 'hr admin';
   }
 
   get isFinanceRole(): boolean {
@@ -713,14 +717,36 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
+  isCurrentUserBirthdayEmployee(wish: CelebrationPopupItem): boolean {
+    return Boolean(
+      wish.type === 'birthday' &&
+      this.userId &&
+      Number(wish.userId) === Number(this.userId)
+    );
+  }
+
   private checkAndAutoOpenCelebrationPopup(): void {
-    if (!this.birthdaysLoaded || !this.joiningsLoaded || this.hasAutoOpenedCelebrationPopup) {
+    if (
+      !this.birthdaysLoaded ||
+      !this.joiningsLoaded ||
+      this.hasAutoOpenedCelebrationPopup ||
+      this.hasPendingLoginAnnouncementPopup ||
+      this.dialog.openDialogs.length > 0
+    ) {
       return;
     }
 
     const sessionKey = `oac_login_celebration_popup_shown_${this.userId || 'guest'}`;
     const explicitLoginTrigger = sessionStorage.getItem('oac_show_login_celebration_popup') === 'true';
     const alreadyShownInSession = sessionStorage.getItem(sessionKey) === 'true';
+    const recipientWishIndex = this.publishedCelebrationWishes.findIndex((wish) =>
+      this.isCurrentUserBirthdayEmployee(wish)
+    );
+
+    if (recipientWishIndex < 0) {
+      sessionStorage.removeItem('oac_show_login_celebration_popup');
+      return;
+    }
 
     if (!explicitLoginTrigger && alreadyShownInSession) {
       return;
@@ -731,7 +757,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       sessionStorage.removeItem('oac_show_login_celebration_popup');
       sessionStorage.setItem(sessionKey, 'true');
       setTimeout(() => {
-        this.openLoginWishViewPopup(0);
+        this.openLoginWishViewPopup(recipientWishIndex);
       }, 300);
     }
   }
@@ -741,9 +767,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
    * Does NOT show image upload or text edit inputs.
    */
   openLoginWishViewPopup(initialIndex = 0): void {
-    if (this.publishedCelebrationWishes.length === 0) {
+    const selectedWish = this.publishedCelebrationWishes[initialIndex];
+    if (!selectedWish || !this.isCurrentUserBirthdayEmployee(selectedWish)) {
       return;
     }
+
+    const recipientWishes = this.publishedCelebrationWishes.filter((wish) =>
+      this.isCurrentUserBirthdayEmployee(wish)
+    );
+    const recipientIndex = recipientWishes.indexOf(selectedWish);
+    if (recipientIndex < 0) return;
 
     this.dialog.open(CelebrationWishDialogComponent, {
       width: '660px',
@@ -751,8 +784,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       panelClass: 'celebration-wish-modal-panel',
       autoFocus: false,
       data: {
-        items: this.publishedCelebrationWishes,
-        initialIndex,
+        items: recipientWishes,
+        initialIndex: recipientIndex,
         allowUploadAndEdit: false,
         canEdit: false,
         currentUserName: this.userName,
@@ -825,14 +858,56 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.announcementSub?.unsubscribe();
     this.announcementSub = this.announcementsService.getAnnouncement('', true).subscribe({
       next: (res: Announcement[]) => {
-        this.announcements = (res || [])
-          .filter((item) => !this.announcementsService.isDismissed(item.id) && this.announcementsService.isAnnouncementActiveToday(item))
-          .slice(0, 4);
+        const activeAnnouncements = (res || [])
+          .filter((item) =>
+            !this.announcementsService.isDismissed(item.id) &&
+            this.announcementsService.isAnnouncementActiveToday(item)
+          );
+        this.announcements = activeAnnouncements.slice(0, 4);
+
+        if (sessionStorage.getItem('oac_show_login_announcements') === 'true') {
+          sessionStorage.removeItem('oac_show_login_announcements');
+          if (activeAnnouncements.length > 0) {
+            this.openLoginAnnouncementPopup(activeAnnouncements);
+          } else {
+            this.hasPendingLoginAnnouncementPopup = false;
+            this.checkAndAutoOpenCelebrationPopup();
+          }
+        }
       },
       error: (err) => {
         console.warn('Error loading announcements:', err);
+        if (this.hasPendingLoginAnnouncementPopup) {
+          sessionStorage.removeItem('oac_show_login_announcements');
+          this.hasPendingLoginAnnouncementPopup = false;
+          this.checkAndAutoOpenCelebrationPopup();
+        }
       }
     });
+  }
+
+  private openLoginAnnouncementPopup(announcements: Announcement[]): void {
+    const openDialog = () => {
+      if (announcements.length === 0) return;
+
+      const dialogRef = this.dialog.open(AnnouncementAlertDialogComponent, {
+        width: '660px',
+        maxWidth: '95vw',
+        autoFocus: false,
+        data: { announcements }
+      });
+
+      dialogRef.afterClosed().subscribe(() => {
+        this.hasPendingLoginAnnouncementPopup = false;
+        this.checkAndAutoOpenCelebrationPopup();
+      });
+    };
+
+    if (this.dialog.openDialogs.length > 0) {
+      this.dialog.afterAllClosed.pipe(take(1)).subscribe(openDialog);
+    } else {
+      openDialog();
+    }
   }
 
   dismissAnnouncement(item: Announcement, event: Event): void {

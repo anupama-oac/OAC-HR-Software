@@ -429,8 +429,12 @@
                 @for (wish of publishedCelebrationWishes; track $index; let idx = $index) {
                   <div
                     class="dashboard-wish-banner-card"
+                    [class.wish-has-image]="!!wish.imageUrl"
                     [class.wish-theme-anniversary]="wish.type === 'anniversary'"
                     [class.wish-theme-birthday]="wish.type === 'birthday'"
+                    [class.wish-recipient-card]="isCurrentUserBirthdayEmployee(wish)"
+                    [attr.role]="isCurrentUserBirthdayEmployee(wish) ? 'button' : null"
+                    [attr.tabindex]="isCurrentUserBirthdayEmployee(wish) ? 0 : -1"
                     (click)="openLoginWishViewPopup(idx)">
                     @if (wish.imageUrl) {
                       <div class="wish-banner-image-wrap">
@@ -458,8 +462,11 @@
                       <div class="wish-banner-footer">
                         <span class="wish-from-tag">
                           <mat-icon>favorite</mat-icon>
-                          <span>{{ wish.createdBy || 'Team Onboard Aero Consultant' }}</span>
+                          <span>Warm wishes from {{ wish.createdBy || 'Team Onboard Aero Consultant' }}</span>
                         </span>
+                        @if (isCurrentUserBirthdayEmployee(wish)) {
+                          <span class="wish-recipient-pill">For you</span>
+                        }
                       </div>
                     </div>
                   </div>
@@ -863,6 +870,10 @@
                       </div>
 
                       <p class="announcement-message">{{ item.message }}</p>
+
+                      @if (item.createdBy) {
+                        <p class="announcement-author">Posted by {{ item.createdBy }}</p>
+                      }
 
                       @if (item.fileUrl) {
                         <div class="announcement-attachment-row">

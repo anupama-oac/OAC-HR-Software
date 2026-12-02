@@ -16,7 +16,6 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { PettyCashService, PettyCashTransaction } from '../../services/petty-cash.service';
-import { RoleService } from '../../services/role.service';
 import { UsersService } from '../../services/users.service';
 import { User } from '../../common/interfaces/users/user';
 
@@ -48,7 +47,6 @@ import { User } from '../../common/interfaces/users/user';
 export class PettyCashComponent implements OnInit {
   private pettyCashService = inject(PettyCashService);
   private fb = inject(FormBuilder);
-  private roleService = inject(RoleService);
   private usersService = inject(UsersService);
   private snackBar = inject(MatSnackBar);
 
@@ -110,19 +108,19 @@ export class PettyCashComponent implements OnInit {
     if (token) {
       const user = JSON.parse(token);
       this.loggedInUserId = user.id;
-      this.roleService.getRoleById(user.role).subscribe(role => {
-        const rLower = (role?.roleName || '').toLowerCase().trim();
-        const dLower = (user?.designationName || '').toLowerCase().trim();
-        const isSuper = rLower === 'super administrator' || rLower === 'administrator' || rLower === 'hr & administration manager' || dLower === 'hr & administration manager' || dLower === 'hr & admin manager';
-        if (isSuper) {
-          this.isSuperAdmin = true;
-          this.loadUsersAndData();
-          this.transactionForm.addControl('userId', this.fb.control(null, Validators.required));
-        } else {
-          this.isSuperAdmin = false;
-          this.loadData();
-        }
-      });
+      const designationName = (user.designationName || user.roleName || '').toLowerCase().trim();
+      this.isSuperAdmin = Boolean(user.isSuperAdmin) ||
+        designationName.includes('super admin') ||
+        designationName === 'administrator' ||
+        designationName === 'hr & administration manager' ||
+        designationName === 'hr & admin manager';
+
+      if (this.isSuperAdmin) {
+        this.loadUsersAndData();
+        this.transactionForm.addControl('userId', this.fb.control(null, Validators.required));
+      } else {
+        this.loadData();
+      }
     }
   }
 
