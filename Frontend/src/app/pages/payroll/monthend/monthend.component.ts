@@ -380,12 +380,21 @@ export class MonthendComponent implements OnInit, OnDestroy{
         formData.append('month', `${this.month} ${this.currentYear}`);
         formData.append('payrollData', JSON.stringify(payrollData));
   
-        this.mailSendSub = this.payrollService.sendEmailWithExcel(formData).subscribe((res) => {
-          this.isLoading = false;
-          
-          this.snackBar.open(`Email sent successfully to ${email}!...`, '', { duration: 3000 });
-          this.getPayroll();
-          this.clearAllRows();
+        this.mailSendSub = this.payrollService.sendEmailWithExcel(formData).subscribe({
+          next: () => {
+            this.isLoading = false;
+            this.snackBar.open(`Email sent successfully to ${email}!...`, '', { duration: 3000 });
+            this.getPayroll();
+            this.clearAllRows();
+          },
+          error: (error) => {
+            this.isLoading = false;
+            this.snackBar.open(
+              error?.error?.message || error?.message || 'Failed to send payroll verification email.',
+              '',
+              { duration: 5000 }
+            );
+          }
         });
       }
     });

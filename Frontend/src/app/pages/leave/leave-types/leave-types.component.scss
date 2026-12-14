@@ -331,6 +331,7 @@
 
           &.th-sno { width: 80px; text-align: center; }
           &.th-classification { width: 170px; }
+          &.th-eligibility { min-width: 240px; }
           &.th-id { width: 110px; text-align: center; }
           &.th-actions { width: 120px; text-align: center; }
         }
@@ -467,6 +468,55 @@
                   color: #15803d;
                   border: 1px solid #bbf7d0;
                 }
+              }
+            }
+
+            &.td-eligibility {
+              min-width: 240px;
+
+              .employee-scope-list {
+                display: flex;
+                max-height: 76px;
+                flex-wrap: wrap;
+                gap: 5px;
+                overflow-y: auto;
+              }
+
+              .employee-scope-chip {
+                max-width: 190px;
+                overflow: hidden;
+                padding: 4px 8px;
+                border: 1px solid #c7d2fe;
+                border-radius: 999px;
+                background: #eef2ff;
+                color: #4338ca;
+                font-size: 11px;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+              }
+
+              .company-wide-scope {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                padding: 5px 9px;
+                border: 1px solid #d1fae5;
+                border-radius: 999px;
+                background: #ecfdf5;
+                color: #047857;
+                font-size: 11.5px;
+                font-weight: 600;
+
+                mat-icon {
+                  width: 16px;
+                  height: 16px;
+                  font-size: 16px;
+                }
+              }
+
+              .employee-scope-muted {
+                color: #64748b;
+                font-size: 12px;
               }
             }
 

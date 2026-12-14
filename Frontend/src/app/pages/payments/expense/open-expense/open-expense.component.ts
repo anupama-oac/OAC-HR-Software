@@ -173,7 +173,7 @@ export class OpenExpenseComponent {
         const canViewAll = this.isSuperAdmin || this.isFinanceManager || this.isOperationsManager;
         if (!canViewAll && this.pi?.userId && Number(this.pi.userId) !== Number(this.userId)) {
           this.snackBar.open('You are only authorized to view expenses added by yourself.', 'Close', { duration: 3500 });
-          this.router.navigateByUrl('login/viewApproval/viewexpenses');
+          this.router.navigateByUrl('login/payments/viewexpenses');
           return;
         }
 
@@ -225,13 +225,13 @@ export class OpenExpenseComponent {
       },
       error: (err) => {
         this.snackBar.open(err.error?.message || 'Error fetching expense details', 'Close', { duration: 3500 });
-        this.router.navigateByUrl('login/viewApproval/viewexpenses');
+        this.router.navigateByUrl('login/payments/viewexpenses');
       }
     });
   }
 
   goBack(): void {
-    this.router.navigateByUrl('login/viewApproval/viewexpenses');
+    this.router.navigateByUrl('login/payments/viewexpenses');
   }
 
   openDocumentInNewTab(url?: string): void {
@@ -295,7 +295,7 @@ export class OpenExpenseComponent {
         this.verifiedSub = this.expenseService.updateStatus(data).subscribe(() => {
           this.getPiById(id);
           this.snackBar.open(`Expense ${piNo}: ${this.formatStatus(targetStatus)}!`, "", { duration: 3000 });
-          this.router.navigateByUrl('login/viewApproval/viewexpenses');
+          this.router.navigateByUrl('login/payments/viewexpenses');
         });
       }
     });

@@ -146,7 +146,7 @@ export class ApprovalReportComponent {
 
     this.invoiceService.reportExport(data).subscribe((res:any)=>{
       if (res.message === 'File uploaded successfully') {
-        this.router.navigate(['login/viewApproval/approvalReport/excellog/openexcel'], { queryParams: { name: res.name } });
+        this.router.navigate(['login/payments/approvalReport/excellog/openexcel'], { queryParams: { name: res.name } });
         this.snackBar.open('Excel File exported successfully...', '', { duration: 3000 });
       }
     })

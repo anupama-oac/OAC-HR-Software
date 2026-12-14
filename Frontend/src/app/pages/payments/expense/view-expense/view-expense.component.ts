@@ -44,6 +44,8 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
   isSuperAdmin: boolean = false;
   isFinanceManager: boolean = false;
   isOperationsManager: boolean = false;
+  isHrUser: boolean = false;
+  showOnlyHrCreatedExpenses: boolean = false;
 
   private checkUserPosition(userId: number) {
     this.userSub?.unsubscribe();
@@ -63,6 +65,7 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
     
     const rLower = (roleName || '').toLowerCase().trim();
     const sysRole = (rawUser?.systemRoleName || '').toLowerCase().trim();
+    const rawRole = (rawUser?.roleName || '').toLowerCase().trim();
     console.log(rawUser);
     
     const isSuperOrAdmin =
@@ -87,7 +90,10 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
     this.isSuperAdmin = Boolean(isSuperOrAdmin);
     this.isFinanceManager = Boolean(isFinance);
     this.isOperationsManager = Boolean(isOperations);
-    console.log(this.isSuperAdmin, this.isFinanceManager, this.isOperationsManager);
+    this.isHrUser = [rLower, sysRole, rawRole].some(role =>
+      role.includes('hr') || role.includes('human resource')
+    );
+    console.log(this.isSuperAdmin, this.isFinanceManager, this.isOperationsManager, this.isHrUser);
     
     if (isSuperOrAdmin) {
       this.roleName = 'Super Administrator';
@@ -101,7 +107,11 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
       this.roleName = 'OPERATIONS MANAGER';
       this.canViewAllExpenses = true;
       this.canManageExpense = false;
-    } else {
+    } else if (this.isHrUser) {
+      this.roleName = 'HR USER';
+      this.canViewAllExpenses = true;
+      this.canManageExpense = true;
+    }else {
       this.roleName = roleName || '';
       this.canViewAllExpenses = false;
       this.canManageExpense = false;
@@ -122,11 +132,26 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
   }
 
   filterClientSide(): void {
+    console.log(this.allExpenses);
+    
+    console.log(this.showOnlyHrCreatedExpenses);
+    
+    const expensesToShow = this.showOnlyHrCreatedExpenses && this.isHrUser
+      ? this.allExpenses.filter(inv => {
+          if (inv.createdById !== null && inv.createdById !== undefined) {
+            return Number(inv.createdById) === Number(this.userId);
+          }
+
+          return Number(inv.userId) === Number(this.userId);
+        })
+      : this.allExpenses;
+      console.log(expensesToShow);
+      
     if (!this.filterValue) {
-      this.expenses = [...this.allExpenses];
+      this.expenses = [...expensesToShow];
     } else {
       const q = this.filterValue.toLowerCase();
-      this.expenses = this.allExpenses.filter(inv =>
+      this.expenses = expensesToShow.filter(inv =>
         (inv.expenseNumber && inv.expenseNumber.toLowerCase().includes(q)) ||
         (inv.user?.name && inv.user.name.toLowerCase().includes(q)) ||
         (inv.paymentMode && inv.paymentMode.toLowerCase().includes(q)) ||
@@ -137,6 +162,35 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
       );
     }
     this.totalItems = this.expenses.length;
+  }
+
+  setHrCreatedFilter(showOnly: boolean): void {
+    this.showOnlyHrCreatedExpenses = showOnly;
+    this.currentPage = 1;
+    this.filterClientSide();
+  }
+
+  private isExpenseLocked(status?: string): boolean {
+    const s = (status || '').toLowerCase().trim();
+    return (
+      s === 'completed' ||
+      s === 'paymentcompleted' ||
+      s === 'fm approved' ||
+      s === 'om approved' ||
+      s === 'amount transferred' ||
+      s === 'bank slip issued' ||
+      s === 'card payment success' ||
+      s.includes('completed') ||
+      s.includes('transferred') ||
+      s.includes('approved')
+    );
+  }
+
+  private canEditOrDeleteExpense(exp: any, currentUserId: number): boolean {
+    if (!exp || this.isExpenseLocked(exp.status)) {
+      return false;
+    }
+    return this.canManageExpense || Number(exp.userId) === Number(currentUserId);
   }
 
   getStatusClass(status: string): string {
@@ -204,19 +258,7 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
           dataList = dataList.filter((e: any) => Number(e.userId) === Number(this.userId));
         }
 
-        this.allExpenses = [...dataList];
-        this.totalItems = expenses.count || dataList.length;
-
-        if (this.filterValue) {
-          this.filterClientSide();
-        } else {
-          this.expenses = [...this.allExpenses];
-        }
-
-      if (this.expenses) {
-        this.expenses = [...this.expenses];
-        for (let i = 0; i < this.expenses.length; i++) {
-          const exp = this.expenses[i];
+        dataList = dataList.map((exp: any) => {
           const invoiceUser = exp?.userId;
           const invoiceAM = exp?.amId;
           const invoiceMA = exp?.accountantId;
@@ -239,54 +281,22 @@ export class ViewExpenseComponent implements OnInit, OnDestroy{
             }
           }
 
-          if (this.canManageExpense) {
-            this.expenses[i] = {
-              ...this.expenses[i],
-              canApprove,
-              editButtonStatus: true
-            };
-          } else if (userId === invoiceUser || userId === invoiceAM || userId === invoiceMA) {
-            this.expenses[i] = {
-              ...this.expenses[i],
-              canApprove,
-              userStatus: true
-            };
-          } else {
-            this.expenses[i] = {
-              ...this.expenses[i],
-              canApprove
-            };
-          }
+          const editButtonStatus = this.canEditOrDeleteExpense(exp, userId);
+          const isUserRelated = userId === invoiceUser || userId === invoiceAM || userId === invoiceMA;
 
-          if (this.expenses[i].userId === userId) {
-            const userRoleName = this.expenses[i]?.user?.role?.roleName;
-            if (this.canManageExpense) {
-              this.expenses[i] = {
-                ...this.expenses[i],
-                editButtonStatus: true
-              };
-            } else if (userRoleName != 'Manager' &&
-              (this.expenses[i].status === 'Generated' || this.expenses[i].status === 'AM Rejected')) {
-                this.expenses[i] = {
-                  ...this.expenses[i],
-                  editButtonStatus: true
-                };
-            } else if (userRoleName === 'Manager' &&
-              (this.expenses[i].status === 'AM Verified')) {
-                this.expenses[i] = {
-                  ...this.expenses[i],
-                  editButtonStatus: true
-                };
-            } else if (!this.canManageExpense) {
-              this.expenses[i] = {
-                ...this.expenses[i],
-                editButtonStatus: false
-              };
-            }
-          }
-        }
-      }
-    },
+          return {
+            ...exp,
+            canApprove,
+            editButtonStatus,
+            ...(isUserRelated && !this.canManageExpense ? { userStatus: true } : {})
+          };
+        });
+
+        this.allExpenses = [...dataList];
+        this.totalItems = expenses.count || dataList.length;
+
+        this.filterClientSide();
+      },
     error: (err) => {
       console.warn('Could not load expenses:', err);
     }

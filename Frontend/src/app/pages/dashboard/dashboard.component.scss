@@ -220,7 +220,8 @@
   gap: 16px;
 
   .kpi-card {
-    background: #ffffff;
+    --kpi-accent: #3b82f6;
+    background: color-mix(in srgb, var(--kpi-accent) 5%, white);
     border: 1px solid #e2e8f0;
     border-radius: 14px;
     padding: 18px 20px;
@@ -229,7 +230,7 @@
     gap: 14px;
     position: relative;
     cursor: pointer;
-    box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 4px 12px -5px color-mix(in srgb, var(--kpi-accent) 24%, transparent);
     transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
     overflow: hidden;
 
@@ -240,18 +241,18 @@
       left: 0;
       right: 0;
       height: 3px;
+      background: var(--kpi-accent);
     }
 
-    &.card-workforce::before { background: linear-gradient(90deg, #2563eb, #3b82f6); }
-    &.card-leaves::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-    &.card-finance-pending::before { background: linear-gradient(90deg, #d97706, #f59e0b); }
-    &.card-finance-total::before { background: linear-gradient(90deg, #059669, #10b981); }
-    &.card-holidays::before { background: linear-gradient(90deg, #059669, #10b981); }
-    &.card-confirmation::before { background: linear-gradient(90deg, #7c3aed, #8b5cf6); }
-    &.card-announcements::before { background: linear-gradient(90deg, #0284c7, #38bdf8); }
-    &.card-casual-leave::before { background: linear-gradient(90deg, #0284c7, #38bdf8); }
-    &.card-sick-leave::before { background: linear-gradient(90deg, #e11d48, #fb7185); }
-    &.card-compoff-leave::before { background: linear-gradient(90deg, #6366f1, #818cf8); }
+    &.card-workforce { --kpi-accent: #2563eb; }
+    &.card-leaves { --kpi-accent: #d97706; }
+    &.card-finance-pending { --kpi-accent: #ea580c; }
+    &.card-finance-total { --kpi-accent: #059669; }
+    &.card-confirmation { --kpi-accent: #7c3aed; }
+    &.card-announcements { --kpi-accent: #0284c7; }
+    &.card-casual-leave { --kpi-accent: #0d9488; }
+    &.card-sick-leave { --kpi-accent: #e11d48; }
+    &.card-compoff-leave { --kpi-accent: #6366f1; }
 
     .kpi-icon-bubble {
       width: 44px;
@@ -271,11 +272,13 @@
 
     &.card-workforce .kpi-icon-bubble { background: #eff6ff; color: #2563eb; }
     &.card-leaves .kpi-icon-bubble { background: #fffbeb; color: #d97706; }
-    &.card-finance-pending .kpi-icon-bubble { background: #fffbeb; color: #d97706; }
+    &.card-finance-pending .kpi-icon-bubble { background: #fff7ed; color: #ea580c; }
     &.card-finance-total .kpi-icon-bubble { background: #ecfdf5; color: #059669; }
-    &.card-holidays .kpi-icon-bubble { background: #ecfdf5; color: #059669; }
     &.card-confirmation .kpi-icon-bubble { background: #f5f3ff; color: #7c3aed; }
     &.card-announcements .kpi-icon-bubble { background: #f0f9ff; color: #0284c7; }
+    &.card-casual-leave .kpi-icon-bubble { background: #f0fdfa; color: #0d9488; }
+    &.card-sick-leave .kpi-icon-bubble { background: #fff1f2; color: #e11d48; }
+    &.card-compoff-leave .kpi-icon-bubble { background: #eef2ff; color: #6366f1; }
 
     .kpi-details {
       flex: 1 1 auto;
@@ -361,7 +364,8 @@
 
     &:hover {
       transform: translateY(-3px);
-      box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.08);
+      background: color-mix(in srgb, var(--kpi-accent) 12%, white);
+      box-shadow: 0 10px 24px -4px color-mix(in srgb, var(--kpi-accent) 38%, transparent);
       border-color: #cbd5e1;
 
       .kpi-card-hover-arrow {
@@ -409,11 +413,23 @@
    Panel Card Architecture
    ========================================================================== */
 .dashboard-panel-card {
-  background: #ffffff;
+  --panel-accent: #2563eb;
+  background: color-mix(in srgb, var(--panel-accent) 2%, white);
   border: 1px solid #e2e8f0;
+  border-top: 3px solid var(--panel-accent);
   border-radius: 14px;
-  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 5px 16px -8px color-mix(in srgb, var(--panel-accent) 28%, transparent);
   overflow: hidden;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--panel-accent) 6%, white);
+    box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--panel-accent) 42%, transparent);
+
+    .panel-header {
+      background: color-mix(in srgb, var(--panel-accent) 14%, white);
+    }
+  }
 
   .panel-header {
     display: flex;
@@ -421,6 +437,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 16px 20px;
+    background: color-mix(in srgb, var(--panel-accent) 9%, white);
     border-bottom: 1px solid #f1f5f9;
 
     .panel-title-group {
@@ -495,23 +512,48 @@
   }
 }
 
-/* ==========================================================================
-   Leaves Credited Today
-   ========================================================================== */
-.leave-granted-today-card {
+.dashboard-panel-card.finance-expenses-panel {
+  --panel-accent: #059669;
+}
+
+.dashboard-panel-card.upcoming-holidays-panel { --panel-accent: #65a30d; }
+.dashboard-panel-card.leave-granted-today-panel { --panel-accent: #0d9488; }
+.dashboard-panel-card.dashboard-wishes-showcase {
+  --panel-accent: #d97706;
+}
+
+.dashboard-panel-card.celebrations-panel { --panel-accent: #c026d3; }
+.dashboard-panel-card.probation-panel {
+  --panel-accent: #e11d48;
+}
+
+.dashboard-panel-card.shortcuts-panel { --panel-accent: #4f46e5; }
+.dashboard-panel-card.announcements-panel {
+  --panel-accent: #8b5cf6;
+}
+
+.dashboard-panel-card.team-leave-panel {
+  --panel-accent: #2563eb;
+}
+
+.dashboard-panel-card.leave-requests-panel {
+  --panel-accent: #0ea5e9;
+}
+
+.leave-granted-today-panel {
   border-top: 3px solid #0d9488;
   background:
     radial-gradient(ellipse at top right, rgba(204, 251, 241, 0.4), transparent 42%),
     #ffffff;
 
-  .leave-granted-header {
+  .leave-credit-header {
     display: flex;
     align-items: center;
     gap: 16px;
     padding: 20px 22px;
   }
 
-  .leave-granted-icon-box {
+  .leave-credit-icon {
     display: grid;
     place-items: center;
     width: 52px;
@@ -521,23 +563,29 @@
     color: #ffffff;
     background: linear-gradient(145deg, #0f766e, #2dd4bf);
     box-shadow: 0 6px 14px rgba(13, 148, 136, 0.2);
+  }
 
-    mat-icon {
-      width: 25px;
-      height: 25px;
-      font-size: 25px;
+  .leave-credit-heading {
+    flex: 1;
+    min-width: 0;
+
+    h3 {
+      margin: 8px 0 3px;
+      color: #0f172a;
+      font-size: 17px;
+      font-weight: 750;
+    }
+
+    p {
+      margin: 0;
+      color: #64748b;
+      font-size: 12.5px;
+      line-height: 1.5;
     }
   }
 
-  .leave-granted-title-info {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .granted-badge-pill {
+  .leave-credit-date {
     display: inline-flex;
-    align-items: center;
-    gap: 5px;
     padding: 4px 9px;
     border: 1px solid #99f6e4;
     border-radius: 999px;
@@ -545,34 +593,11 @@
     background: #f0fdfa;
     font-size: 11px;
     font-weight: 700;
-    line-height: 1.3;
-
-    mat-icon {
-      width: 14px;
-      height: 14px;
-      font-size: 14px;
-    }
   }
 
-  .granted-main-title {
-    margin: 8px 0 3px;
-    color: #0f172a;
-    font-size: 17px;
-    font-weight: 750;
-    letter-spacing: -0.02em;
-  }
-
-  .granted-subtitle {
-    margin: 0;
-    color: #64748b;
-    font-size: 12.5px;
-    line-height: 1.5;
-  }
-
-  .btn-view-balance {
+  .leave-credit-balance-button {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     gap: 7px;
     min-height: 38px;
     flex: 0 0 auto;
@@ -582,72 +607,42 @@
     background: #0f766e;
     font-size: 12px;
     font-weight: 650;
-    box-shadow: 0 3px 8px rgba(15, 118, 110, 0.16);
-    transition: background-color 150ms ease, transform 150ms ease;
-
-    mat-icon {
-      width: 17px;
-      height: 17px;
-      font-size: 17px;
-    }
-
-    &:hover {
-      background: #115e59;
-      transform: translateY(-1px);
-    }
   }
 
-  .granted-tiles-row {
+  .leave-credit-items {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: 12px;
     padding: 0 22px 22px;
   }
 
-  .granted-tile {
+  .leave-credit-item {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
     min-width: 0;
     padding: 14px;
     border: 1px solid #e2e8f0;
     border-radius: 13px;
     background: #f8fafc;
-    transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
-
-    &:hover {
-      transform: translateY(-2px);
-      border-color: #cbd5e1;
-      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
-    }
 
     &.tile-casual {
-      background: linear-gradient(135deg, #f0fdfa, #ffffff);
       border-color: #ccfbf1;
+      background: linear-gradient(135deg, #f0fdfa, #ffffff);
     }
 
     &.tile-sick {
-      background: linear-gradient(135deg, #eff6ff, #ffffff);
       border-color: #dbeafe;
+      background: linear-gradient(135deg, #eff6ff, #ffffff);
     }
 
     &.tile-compoff {
-      background: linear-gradient(135deg, #f5f3ff, #ffffff);
       border-color: #ede9fe;
-    }
-
-    &.tile-maternity {
-      background: linear-gradient(135deg, #fdf2f8, #ffffff);
-      border-color: #fce7f3;
-    }
-
-    &.tile-lop {
-      background: linear-gradient(135deg, #fff7ed, #ffffff);
-      border-color: #ffedd5;
+      background: linear-gradient(135deg, #f5f3ff, #ffffff);
     }
   }
 
-  .tile-icon-wrap {
+  .leave-credit-item-icon {
     display: grid;
     place-items: center;
     width: 40px;
@@ -656,50 +651,32 @@
     border-radius: 12px;
     color: #0f766e;
     background: #ccfbf1;
-
-    mat-icon {
-      width: 21px;
-      height: 21px;
-      font-size: 21px;
-    }
   }
 
-  .tile-sick .tile-icon-wrap {
+  .tile-sick .leave-credit-item-icon {
     color: #2563eb;
     background: #dbeafe;
   }
 
-  .tile-compoff .tile-icon-wrap {
+  .tile-compoff .leave-credit-item-icon {
     color: #7c3aed;
     background: #ede9fe;
   }
 
-  .tile-maternity .tile-icon-wrap {
-    color: #db2777;
-    background: #fce7f3;
-  }
-
-  .tile-lop .tile-icon-wrap {
-    color: #c2410c;
-    background: #ffedd5;
-  }
-
-  .tile-details {
+  .leave-credit-item-details {
     display: flex;
-    flex: 1;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
-    min-width: 0;
   }
 
-  .tile-name {
+  .leave-credit-item-name {
     color: #1e293b;
     font-size: 13px;
     font-weight: 700;
   }
 
-  .credit-chip {
+  .leave-credit-amount {
     display: inline-flex;
     padding: 3px 8px;
     border-radius: 999px;
@@ -708,25 +685,12 @@
     font-size: 11px;
     font-weight: 700;
   }
-
-  .tile-total-balance {
-    color: #64748b;
-    font-size: 11.5px;
-    line-height: 1.4;
-
-    strong {
-      color: #0f172a;
-      font-weight: 700;
-    }
-  }
 }
 
 /* ==========================================================================
    Expenses Awaiting Finance Approval Panel
    ========================================================================== */
 .finance-expenses-panel {
-  border-top: 3px solid #059669;
-
   .expense-approvals-list {
     display: flex;
     flex-direction: column;
@@ -1264,6 +1228,26 @@
 /* ==========================================================================
    Upcoming Holidays Timeline
    ========================================================================== */
+.holiday-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.holiday-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .holidays-timeline-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -1728,40 +1712,78 @@
    Quick HR Services Shortcuts Grid
    ========================================================================== */
 .shortcuts-panel {
+  .panel-header {
+    padding: 8px 14px;
+
+    .panel-title-group {
+      gap: 8px;
+
+      .panel-icon-badge {
+        width: 32px;
+        height: 32px;
+      }
+
+      .panel-title {
+        font-size: 14px;
+      }
+
+      .panel-subtitle {
+        font-size: 10px;
+      }
+    }
+  }
+
+  .panel-body {
+    padding: 8px 14px 12px;
+  }
+
   .shortcuts-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
 
     .shortcut-tile {
+      --shortcut-accent: #2563eb;
       display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      padding: 12px;
-      border-radius: 12px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      min-height: 40px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--shortcut-accent) 8%, white);
+      border: 1px solid color-mix(in srgb, var(--shortcut-accent) 24%, white);
       cursor: pointer;
-      text-align: left;
+      text-align: center;
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 
+      &.shortcut-blue { --shortcut-accent: #2563eb; }
+      &.shortcut-emerald { --shortcut-accent: #059669; }
+      &.shortcut-lime { --shortcut-accent: #65a30d; }
+      &.shortcut-purple { --shortcut-accent: #7c3aed; }
+      &.shortcut-amber { --shortcut-accent: #d97706; }
+      &.shortcut-teal { --shortcut-accent: #0d9488; }
+      &.shortcut-rose { --shortcut-accent: #e11d48; }
+
       .shortcut-icon-box {
-        width: 36px;
-        height: 36px;
-        border-radius: 9px;
+        width: 24px;
+        height: 24px;
+        flex: 0 0 24px;
+        border-radius: 6px;
         display: flex;
         align-items: center;
         justify-content: center;
-        margin-bottom: 8px;
+        margin: 0;
 
         .mat-icon {
-          font-size: 19px;
-          width: 19px;
-          height: 19px;
+          font-size: 15px;
+          width: 15px;
+          height: 15px;
         }
 
         &.box-blue { background: #eff6ff; color: #2563eb; }
         &.box-emerald { background: #ecfdf5; color: #059669; }
+        &.box-lime { background: #f7fee7; color: #65a30d; }
         &.box-purple { background: #f5f3ff; color: #7c3aed; }
         &.box-amber { background: #fffbeb; color: #d97706; }
         &.box-teal { background: #f0fdfa; color: #0d9488; }
@@ -1769,27 +1791,54 @@
       }
 
       .shortcut-title {
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 700;
         color: #0f172a;
         line-height: 1.2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .shortcut-hint {
-        font-size: 11px;
-        color: #64748b;
-        margin-top: 2px;
-        line-height: 1.3;
+        display: none;
       }
 
       &:hover {
-        background: #ffffff;
-        border-color: #cbd5e1;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+        background: color-mix(in srgb, var(--shortcut-accent) 16%, white);
+        border-color: color-mix(in srgb, var(--shortcut-accent) 45%, white);
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px -3px color-mix(in srgb, var(--shortcut-accent) 40%, transparent);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--shortcut-accent);
+        outline-offset: 2px;
       }
     }
   }
+}
+
+.dashboard-panel-card :is(
+  .expense-approval-item,
+  .leave-request-item,
+  .dashboard-announcement-card,
+  .holiday-timeline-tile,
+  .celebration-item-card,
+  .probation-item-card
+) {
+  background: color-mix(in srgb, var(--panel-accent) 5%, white);
+}
+
+.dashboard-panel-card :is(
+  .expense-approval-item,
+  .leave-request-item,
+  .dashboard-announcement-card,
+  .holiday-timeline-tile,
+  .celebration-item-card,
+  .probation-item-card
+):hover {
+  background: color-mix(in srgb, var(--panel-accent) 12%, white);
 }
 
 /* ==========================================================================

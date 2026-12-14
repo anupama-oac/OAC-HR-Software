@@ -195,7 +195,7 @@ export class ViewInvoicesComponent {
           this.submitted = false;
           this.getPiById(id)
           this.snackBar.open(`Invoice ${piNo} updated to ${status}...`,"" ,{duration:3000})
-          this.router.navigateByUrl('login/viewApproval/view')
+          this.router.navigateByUrl('login/payments/view')
         });
       }
     })
@@ -243,7 +243,7 @@ export class ViewInvoicesComponent {
     this.excelSub = this.invoiceService.excelExport(data).subscribe({
       next: (result: any) => {
         if (result && result.message === "Excel file saved successfully.") {
-          this.router.navigateByUrl('/login/viewApproval/viewexcel');
+          this.router.navigateByUrl('/login/payments/viewexcel');
         } else {
           alert(result.message);
         }
@@ -263,7 +263,7 @@ export class ViewInvoicesComponent {
     // Get the returnPage from current route query params
     const returnPage = this.route.snapshot.queryParams['returnPage'] || 1;
     // Navigate back to list with pagination preserved
-    this.router.navigate(['login/viewApproval/view'], { 
+    this.router.navigate(['login/payments/view'], { 
       queryParams: { page: returnPage } 
     });
   }

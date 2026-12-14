@@ -3,6 +3,7 @@ const { sequelize } = require('../config/database');
 
 const LeaveType = sequelize.define('leaveType', {
   leaveTypeName: { type: DataTypes.STRING, allowNull: true },
+  applicableEmployeeIds: { type: DataTypes.ARRAY(DataTypes.INTEGER), allowNull: true, defaultValue: null },
 }, {
   freezeTableName: true,
   timestamps: true,
@@ -13,7 +14,6 @@ const leaveTypeData = [
   { leaveTypeName: 'Sick Leave' },
   { leaveTypeName: 'LOP' },
   { leaveTypeName: 'Comp Off' },
-  { leaveTypeName: 'Maternity Leave' },
 ];
 
 const initializeLeaveTypes = async () => {

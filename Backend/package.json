@@ -6,12 +6,14 @@
   "author": "",
   "type": "commonjs",
   "main": "index.js",
- "scripts": {
-  "start": "node index.js",
-  "dev": "nodemon index.js",
-  "test": "echo \"Error: no test specified\" && exit 1"
-},
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "backup:monthly": "node -e \"require('./scheduler/backupTask').performBackup().catch(() => process.exit(1))\"",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
   "dependencies": {
+    "@aws-sdk/client-ses": "^3.1187.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",

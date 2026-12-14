@@ -29,7 +29,6 @@ const seedLeaveTypes = async () => {
     { leaveTypeName: 'Sick Leave' },
     { leaveTypeName: 'LOP' },
     { leaveTypeName: 'Comp Off' },
-    { leaveTypeName: 'Maternity Leave' },
   ];
   for (const item of defaultTypes) {
     await LeaveType.findOrCreate({

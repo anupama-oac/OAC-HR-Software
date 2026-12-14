@@ -307,7 +307,7 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
           date: [leaveDate.date],
           session1: [leaveDate.session1],
           session2: [leaveDate.session2]
-        }, { validators: sessionSelectionValidator }));
+        }));
       });
 
       this.checkLeaveValidityAndRequirements();
@@ -369,6 +369,11 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
           } else if (Array.isArray(response)) {
             list = response;
           }
+          const applicableUserId = Number(this.leaveRequestForm.get('userId')?.value);
+          list = list.filter(type =>
+            !type.applicableEmployeeIds?.length ||
+            type.applicableEmployeeIds.includes(applicableUserId)
+          );
           this.leaveTypes = list;
           this.originalLeaveTypes = [...list];
           this.slId = this.leaveTypes.find(type => type.leaveTypeName === 'Sick Leave')?.id || 0;
@@ -439,7 +444,7 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
         date: [formatDate(dt, 'yyyy-MM-dd', 'en-US')],
         session1: [true],
         session2: [true]
-      }, { validators: sessionSelectionValidator });
+      });
 
       leaveDatesArray.push(leaveDateGroup);
     }
@@ -610,6 +615,10 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
   }
 
   isLeaveDurationInvalid(): boolean {
+    if (!this.employeeStat) {
+      return false;
+    }
+
     const startDateValue = this.leaveRequestForm.get('startDate')?.value;
     const endDateValue = this.leaveRequestForm.get('endDate')?.value;
     const leaveTypeId = this.leaveRequestForm.get('leaveTypeId')?.value;
@@ -747,8 +756,3 @@ export class ApplyLeaveComponent implements OnInit, OnDestroy {
   }
 }
 
-function sessionSelectionValidator(group: FormGroup) {
-  const session1 = group.get('session1')?.value;
-  const session2 = group.get('session2')?.value;
-  return (session1 || session2) ? null : { sessionRequired: true };
-}

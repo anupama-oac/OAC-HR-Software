@@ -113,7 +113,8 @@ export class PettyCashComponent implements OnInit {
         designationName.includes('super admin') ||
         designationName === 'administrator' ||
         designationName === 'hr & administration manager' ||
-        designationName === 'hr & admin manager';
+        designationName === 'hr & admin manager' ||
+        designationName === 'finance manager';
 
       if (this.isSuperAdmin) {
         this.loadUsersAndData();

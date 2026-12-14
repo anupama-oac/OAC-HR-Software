@@ -4,5 +4,6 @@ export interface Holidays {
     type : string
     comments : string
     date  : Date
-    comboAdded : Boolean
+    comboAdded : boolean
+    comboAddedFor?: number
 }

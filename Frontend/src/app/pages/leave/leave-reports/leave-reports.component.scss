@@ -1,35 +1,79 @@
 .report-container {
-  width: 90%;
-  max-width: 1200px;
-  margin: 20px auto;
+  width: 96%;
+  max-width: 1440px;
+  margin: 28px auto 40px;
+  color: #172b4d;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 .report-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px;
-  background-color: #f8f9fa;
-  border-bottom: 2px solid #dee2e6;
+  flex-direction: column;
+  gap: 22px;
+  padding: 24px;
+  background: linear-gradient(135deg, #ffffff 0%, #f7faff 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(27, 55, 90, 0.07);
 }
 
-.report-header h1 {
+.report-heading h1 {
+  margin: 0;
+  color: #152b4c;
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+}
+
+.report-heading p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.report-filters {
+  display: grid;
+  max-width: 760px;
+  grid-template-columns: repeat(2, minmax(220px, 1fr));
+  align-items: end;
+  gap: 16px;
+}
+
+.filter-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
   margin: 0;
 }
 
-.search-by-year {
-  display: flex;
-  align-items: center;
+.filter-field label {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
 }
 
-.search-by-year label {
-  margin-right: 10px;
+.filter-field input,
+.filter-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  color: #1e293b;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font: inherit;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.search-by-year select,
-.search-by-year button {
-  margin-left: 10px;
+.filter-field input:focus,
+.filter-field select:focus {
+  border-color: #3974c6;
+  box-shadow: 0 0 0 3px rgba(57, 116, 198, 0.14);
 }
 
 .employee-leave-reports {
@@ -87,12 +131,32 @@
   .leave-calendar {
       grid-template-columns: repeat(2, 1fr); /* Two columns for months on smaller screens */
   }
+
+  .report-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
 }
 
 @media (max-width: 480px) {
   .employee-report {
       flex: 1 1 calc(100% - 20px); /* One in a row on very small screens */
   }
+
+  .report-header {
+    gap: 18px;
+    padding: 18px;
+  }
+
+  .report-heading h1 {
+    font-size: 24px;
+  }
+
+  .report-filters {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
 }
 
 /* Pagination Styles */
@@ -103,27 +167,6 @@
   margin-top: 20px;
 }
 
-
-.text-search, .search-by-year {
-  display: flex;
-  align-items: center;
-  margin-bottom: 15px;
-}
-
-.text-search label, .search-by-year label {
-  font-size: 16px;
-  color: #555;
-  margin-right: 10px;
-}
-
-.text-search input[type="text"], .search-by-year select {
-  padding: 10px;
-  font-size: 16px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  width: 200px;
-  margin-right: 10px;
-}
 
 .text-search button, .search-by-year button {
   padding: 10px 20px;

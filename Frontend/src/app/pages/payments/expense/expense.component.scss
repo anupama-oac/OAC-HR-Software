@@ -2,11 +2,16 @@
   padding: 24px 16px 40px;
   background-color: #f8fafc;
   min-height: calc(100vh - 100px);
+  box-sizing: border-box;
 }
 
 .form-wrapper {
-  max-width: 960px;
+  width: 100%;
   margin: 0 auto;
+}
+
+.expense-form {
+  width: 100%;
 }
 
 /* Header Banner Card */
@@ -156,9 +161,18 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 16px;
 
+  mat-form-field {
+    width: 100%;
+  }
+
   &.single-col {
     grid-template-columns: 1fr;
   }
+}
+
+.payment-details-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
 }
 
 .full-width-field {
@@ -533,6 +547,10 @@
   }
 
   .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .payment-details-grid {
     grid-template-columns: 1fr;
   }
 

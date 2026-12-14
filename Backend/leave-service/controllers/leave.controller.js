@@ -20,6 +20,11 @@ const { resolveHostname } = require('nodemailer/lib/shared');
 // const TeamMember = require('../../users/models/teamMember');
 // const { User } = require('../../auth-service/models');
 
+const isLeaveTypeApplicableToUser = (leaveType, userId) => {
+  const employeeIds = leaveType.applicableEmployeeIds;
+  return !Array.isArray(employeeIds) || employeeIds.length === 0 || employeeIds.includes(Number(userId));
+};
+
 const populateLeaveUsers = async (leaves) => {
   const userIds = [...new Set(leaves.map((leave) => Number(leave.userId)).filter(Number.isInteger))];
   const users = await Promise.all(userIds.map((userId) => authService.getUserById(userId)));
@@ -61,6 +66,10 @@ exports.createEmployeeLeave = async (req, res) => {
         await transaction.rollback();
         return res.json({ message: 'Leave type not found' });
       }
+      if (!isLeaveTypeApplicableToUser(leaveType, userId)) {
+        await transaction.rollback();
+        return res.status(403).json({ message: 'This leave type is not available for the selected employee.' });
+      }
 
       // SICK LEAVE MANDATORY MEDICAL CERTIFICATE
       const isSick = (leaveType.leaveTypeName || '').toLowerCase().includes('sick');
@@ -69,29 +78,49 @@ exports.createEmployeeLeave = async (req, res) => {
         return res.status(400).json({ message: 'A medical certificate is mandatory for all sick leave applications.' });
       }
       const isLOP = leaveType.leaveTypeName === 'LOP';
-      // const isLOP = leaveType.leaveTypeName === 'LOP';
-
-    // --- NEW VALIDATION: Prevent LOP if other balances exist ---
-    if (isLOP) {
-      const totalOtherBalance = await UserLeave.sum('leaveBalance', {
-        where: {
-          userId,
-          leaveBalance: { [Op.gt]: 0 } // Using Sequelize Operators
-        },
-        transaction
-      });
-
-      if (totalOtherBalance > 0) {
-        await transaction.rollback();
-        return res.json({ 
-          message: `You cannot apply for LOP because you still have other leave balance remaining.` 
+      if (isLOP) {
+        const prerequisiteTypes = await LeaveType.findAll({
+          where: {
+            leaveTypeName: { [Op.in]: ['Casual Leave', 'Comp Off'] }
+          },
+          attributes: ['id', 'leaveTypeName'],
+          transaction
         });
-        //   return res.json({ 
-        //   message: `You cannot apply for LOP because you still have ${totalOtherBalance} days of other leave balance remaining.` 
-        // });
+        const typeIdsByName = new Map(
+          prerequisiteTypes.map(type => [type.leaveTypeName, Number(type.id)])
+        );
+        const casualLeaveTypeId = typeIdsByName.get('Casual Leave');
+        const compOffTypeId = typeIdsByName.get('Comp Off');
+
+        if (casualLeaveTypeId && compOffTypeId) {
+          const balances = await UserLeave.findAll({
+            where: {
+              userId,
+              leaveTypeId: { [Op.in]: [casualLeaveTypeId, compOffTypeId] }
+            },
+            attributes: ['leaveTypeId', 'leaveBalance'],
+            transaction
+          });
+          const balancesByTypeId = new Map();
+          for (const balance of balances) {
+            const typeId = Number(balance.leaveTypeId);
+            balancesByTypeId.set(
+              typeId,
+              (balancesByTypeId.get(typeId) || 0) + Number(balance.leaveBalance || 0)
+            );
+          }
+
+          if (
+            (balancesByTypeId.get(casualLeaveTypeId) || 0) > 0 &&
+            (balancesByTypeId.get(compOffTypeId) || 0) > 0
+          ) {
+            await transaction.rollback();
+            return res.json({
+              message: 'You cannot apply for LOP while both Casual Leave and Comp Off balances remain.'
+            });
+          }
+        }
       }
-    }
-    // ---------------------------------------------------------
 
       // Group leave dates by year and calculate days
       const datesByYear = {};
@@ -367,6 +396,10 @@ exports.updateEmployeeLeave = async(req,res)=>{
     if (!newLeaveType) {
       await transaction.rollback();
       return res.json({ message: 'Leave type not found' });
+    }
+    if (!isLeaveTypeApplicableToUser(newLeaveType, userId)) {
+      await transaction.rollback();
+      return res.status(403).json({ message: 'This leave type is not available for the selected employee.' });
     }
 
     // SICK LEAVE MANDATORY MEDICAL CERTIFICATE
@@ -754,6 +787,10 @@ exports.getEmergencyLeaves = async(req,res)=>{
       await transaction.rollback();
       return res.json({ message: 'Leave type not found' });
     }
+    if (!isLeaveTypeApplicableToUser(leaveType, userId)) {
+      await transaction.rollback();
+      return res.status(403).json({ message: 'This leave type is not available for the selected employee.' });
+    }
 
     // SICK LEAVE MANDATORY MEDICAL CERTIFICATE
     const isSick = (leaveType.leaveTypeName || '').toLowerCase().includes('sick');
@@ -903,6 +940,10 @@ exports.updateEmergencyLeave = async(req,res)=>{
     if (!leaveType) {
       await transaction.rollback();
       return res.json({ message: 'Leave type not found' });
+    }
+    if (!isLeaveTypeApplicableToUser(leaveType, userId)) {
+      await transaction.rollback();
+      return res.status(403).json({ message: 'This leave type is not available for the selected employee.' });
     }
 
     const existingLeave = await Leave.findByPk(req.params.id, { transaction });
@@ -2172,13 +2213,114 @@ exports.getLeavesByManager = async (req, res) => {
 
 exports.getAllLeaveReport = async (req, res) => {
   try {
-    const { year, pageSize, page, search } = req.query;
+    const { year, pageSize, page, search, date, fromDate, toDate, view, exportAll } = req.query;
+    const isDailyReport = view === 'detail';
 
-    if (!year) return res.json({ error: 'Year is required for fetching reports.' });
+    if (!year && !isDailyReport) return res.json({ error: 'Year is required for fetching reports.' });
 
     const limit = pageSize ? parseInt(pageSize, 10) : 10;
     const pageNumber = page ? parseInt(page, 10) : 1;
     const offset = (pageNumber - 1) * limit;
+
+    if (isDailyReport || date || fromDate || toDate) {
+      if (date && (fromDate || toDate)) {
+        return res.status(400).json({ error: 'Use either a single date or a date range, not both.' });
+      }
+
+      const hasDateFilter = Boolean(date || fromDate || toDate);
+      const reportStartDate = date || fromDate;
+      const reportEndDate = date || toDate;
+      if (hasDateFilter) {
+        if (
+          typeof reportStartDate !== 'string' ||
+          typeof reportEndDate !== 'string' ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(reportStartDate) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(reportEndDate)
+        ) {
+          return res.status(400).json({ error: 'A single date or both range dates are required in YYYY-MM-DD format.' });
+        }
+
+        const startOfDate = new Date(`${reportStartDate}T00:00:00.000Z`);
+        const endOfDate = new Date(`${reportEndDate}T00:00:00.000Z`);
+        if (
+          Number.isNaN(startOfDate.getTime()) ||
+          Number.isNaN(endOfDate.getTime()) ||
+          startOfDate.toISOString().slice(0, 10) !== reportStartDate ||
+          endOfDate.toISOString().slice(0, 10) !== reportEndDate ||
+          reportStartDate > reportEndDate
+        ) {
+          return res.status(400).json({ error: 'A valid date range with the start on or before the end is required.' });
+        }
+      }
+
+      const leaveWhere = {
+        status: { [Op.in]: ['Approved', 'AdminApproved'] }
+      };
+      if (hasDateFilter) {
+        const startOfDate = new Date(`${reportStartDate}T00:00:00.000Z`);
+        const startOfNextDate = new Date(`${reportEndDate}T00:00:00.000Z`);
+        startOfNextDate.setUTCDate(startOfNextDate.getUTCDate() + 1);
+        leaveWhere.startDate = { [Op.lt]: startOfNextDate };
+        leaveWhere.endDate = { [Op.gte]: startOfDate };
+      }
+
+      const leaves = await Leave.findAll({
+        where: leaveWhere,
+        include: [
+          { model: LeaveType, attributes: ['id', 'leaveTypeName'], as: 'leaveType' }
+        ],
+        order: [['startDate', 'ASC']]
+      });
+
+      const dateLeaves = leaves.flatMap((leave) => {
+        return (Array.isArray(leave.leaveDates) ? leave.leaveDates : [])
+          .filter((item) => {
+            if (!hasDateFilter) return true;
+            const leaveDate = String(item.date || '').slice(0, 10);
+            return leaveDate >= reportStartDate && leaveDate <= reportEndDate;
+          })
+          .flatMap((leaveDate) => {
+            const session1 = Boolean(leaveDate.session1);
+            const session2 = Boolean(leaveDate.session2);
+            const duration = (session1 ? 0.5 : 0) + (session2 ? 0.5 : 0);
+            if (duration === 0) return [];
+
+            return [{
+              leave,
+              date: String(leaveDate.date).slice(0, 10),
+              session1,
+              session2,
+              duration
+            }];
+          });
+      });
+
+      const leavesWithUsers = await populateLeaveUsers(dateLeaves.map((item) => item.leave));
+      const result = dateLeaves.map((item, index) => {
+        const leave = leavesWithUsers[index];
+        return {
+          leaveId: leave.id,
+          employeeId: leave.userId,
+          employeeName: leave.user?.name || 'Unknown Employee',
+          date: item.date,
+          leaveType: leave.leaveType?.leaveTypeName || 'Unknown Leave',
+          startDate: leave.startDate,
+          endDate: leave.endDate,
+          status: leave.status,
+          session1: item.session1,
+          session2: item.session2,
+          duration: item.duration,
+          notes: leave.notes
+        };
+      }).filter((item) => !search || search === 'undefined' ||
+        item.employeeName.replace(/\s+/g, '').toLowerCase().includes(search.replace(/\s+/g, '').trim().toLowerCase()));
+
+      const total = result.length;
+      return res.status(200).json({
+        result: exportAll === 'true' ? result : result.slice(offset, offset + limit),
+        total
+      });
+    }
 
     // Step 1: Fetch all leave records for the year
     const leaves = await Leave.findAll({

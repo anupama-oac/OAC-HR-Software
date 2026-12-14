@@ -1,164 +1,224 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { Subscription } from 'rxjs';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatCardModule } from '@angular/material/card';
-import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { UserLeave } from '../../../common/interfaces/leaves/userLeave';
+import { Subscription } from 'rxjs';
 import { LeaveType } from '../../../common/interfaces/leaves/leaveType';
+import { UserLeave } from '../../../common/interfaces/leaves/userLeave';
 import { NewLeaveService } from '@services/new-leave.service';
+
+interface UserLeaveDialogData {
+  id: number;
+  name: string;
+}
 
 @Component({
   selector: 'app-user-leave',
   standalone: true,
-  imports: [MatToolbarModule, MatIconModule, ReactiveFormsModule, MatFormFieldModule, MatCardModule, MatInputModule],
+  imports: [CommonModule, ReactiveFormsModule, MatIconModule],
   templateUrl: './user-leave.component.html',
   styleUrl: './user-leave.component.scss'
 })
 export class UserLeaveComponent implements OnInit, OnDestroy {
-  fb = inject(FormBuilder);
-  dialogRef = inject(MatDialogRef<UserLeaveComponent>)
-  data = inject(MAT_DIALOG_DATA);
+  private readonly fb = inject(FormBuilder);
+  private readonly leaveService = inject(NewLeaveService);
+  private readonly snackBar = inject(MatSnackBar);
+  readonly dialogRef = inject(MatDialogRef<UserLeaveComponent>);
+  readonly data = inject<UserLeaveDialogData>(MAT_DIALOG_DATA);
+  readonly currentYear = new Date().getFullYear();
 
-  mainForm = this.fb.group({
+  readonly mainForm = this.fb.group({
     forms: this.fb.array([])
   });
 
+  leaveTypes: LeaveType[] = [];
+  isLoading = true;
+  isSaving = false;
+  loadError = '';
+
+  private leaveTypeSub?: Subscription;
+  private recordSubs = new Subscription();
+  private submitSub?: Subscription;
+  private pendingRecordLoads = 0;
+
   new(initialValue?: LeaveType, userLeave?: UserLeave): FormGroup {
+    const leaveTypeName = initialValue?.leaveTypeName || userLeave?.leaveType?.leaveTypeName || '';
+    const isLop = leaveTypeName.toUpperCase() === 'LOP';
+    const allottedDays = Number(userLeave?.noOfDays) || 0;
+    const takenDays = Number(userLeave?.takenLeaves) || 0;
+
     return this.fb.group({
       userId: [this.data.id],
-      leaveTypeId: [initialValue ? initialValue.id : ''],
-      addDays: [], // Add co
-      typeName: [initialValue ? initialValue.leaveTypeName : ''],
-      noOfDays: [initialValue?.leaveTypeName === 'LOP' ? 'NA' : (userLeave ? Number(userLeave.noOfDays) : 0)],
-      takenLeaves: [userLeave ? userLeave.takenLeaves : 0],
-      leaveBalance: [initialValue?.leaveTypeName === 'LOP' ? 'NA' : (userLeave ? userLeave.leaveBalance : 0)],
+      leaveTypeId: [initialValue?.id ?? userLeave?.leaveTypeId ?? ''],
+      typeName: [leaveTypeName],
+      initialNoOfDays: [allottedDays],
+      noOfDays: [isLop ? 'NA' : allottedDays],
+      takenLeaves: [isLop ? 'NA' : takenDays],
+      leaveBalance: [isLop ? 'NA' : Number(userLeave?.leaveBalance ?? allottedDays - takenDays)],
+      addDays: [0, [Validators.min(0)]],
+      reduceDays: [0, [Validators.min(0)]]
     });
   }
 
-  addNew(data?: LeaveType, userLeave?: UserLeave) {
-    this.newData().push(this.new(data, userLeave));
-  }
-
-  removeData(index: number) {
-    const formArray = this.newData();
-    formArray.removeAt(index);
+  addNew(leaveType?: LeaveType, userLeave?: UserLeave): void {
+    this.newData().push(this.new(leaveType, userLeave));
   }
 
   newData(): FormArray {
     return this.mainForm.get('forms') as FormArray;
   }
 
+  get hasChanges(): boolean {
+    return this.newData().controls.some(row =>
+      row.get('typeName')?.value?.toUpperCase() !== 'LOP' &&
+      (Number(row.get('addDays')?.value) > 0 || Number(row.get('reduceDays')?.value) > 0)
+    );
+  }
+
+  get hasInvalidReductions(): boolean {
+    return this.newData().controls.some(row => this.isReductionExcessive(row as FormGroup));
+  }
+
+  get hasConflictingAdjustments(): boolean {
+    return this.newData().controls.some(row =>
+      Number(row.get('addDays')?.value) > 0 && Number(row.get('reduceDays')?.value) > 0
+    );
+  }
+
   ngOnInit(): void {
     this.getLeaveTypes();
-    this.mainForm.get('forms')?.valueChanges.subscribe((values) => {
-      this.subscribeToValueChanges();
-    });
   }
 
-  subscribeToValueChanges() {
-    const entries = this.newData(); // Get the FormArray
-    entries.controls.forEach((control, index) => {
-      control.valueChanges.subscribe((value) => {
-        this.calculateBalance(index, value);
-      });
-    });
-  }
+  getLeaveTypes(): void {
+    this.isLoading = true;
+    this.loadError = '';
+    this.leaveTypeSub = this.leaveService.getLeaveType().subscribe({
+      next: (res: any) => {
+        const leaveTypes: LeaveType[] = (res && Array.isArray(res.items))
+          ? res.items
+          : (Array.isArray(res) ? res : []);
+        this.leaveTypes = leaveTypes.filter(leaveType =>
+          !leaveType.applicableEmployeeIds?.length ||
+          leaveType.applicableEmployeeIds.includes(Number(this.data.id))
+        );
 
-  updated: UserLeave[] = [];
-  private updatedIndices: Set<number> = new Set();
-  calculateBalance(i: number, data: UserLeave){
-    const alloted: number = data.noOfDays;
-    const taken: number = data.takenLeaves;
-    const leaveBalance = alloted - taken;
+        this.pendingRecordLoads = this.leaveTypes.length;
+        if (!this.pendingRecordLoads) {
+          this.isLoading = false;
+          return;
+        }
 
-    this.newData().at(i).patchValue({ leaveBalance }, { emitEvent: false });
-  if (i < this.updated.length) {
-    this.updated[i] = { ...data, leaveBalance };
-  } else {
-    this.updated.push({ ...data, leaveBalance });
-  }
-
-  }
-
-  onCancelClick(){
-    this.dialogRef.close();
-  }
-
-  submit: Subscription;
-  onSubmit(){
-    this.submit = this.leaveService.updateUserLeave(this.updated).subscribe(res=>{
-      this.dialogRef.close();
-      this.snackBar.open(`Leave updated successfully for ${this.data.name}...`, 'Close', { duration: 3000 });
-    })
-  }
-
-  leaveService = inject(NewLeaveService)
-  leaveTypeSub!: Subscription;
-  leaveTypes: LeaveType[] = [];
-  getLeaveTypes(){
-    this.leaveTypeSub = this.leaveService.getLeaveType().subscribe(res => {
-      this.leaveTypes = (res && Array.isArray(res.items)) ? res.items : (Array.isArray(res) ? res : []);
-      for(let i = 0; i < this.leaveTypes.length; i++){
-        this.getUserLeave(this.leaveTypes[i].id, this.leaveTypes[i])
+        this.leaveTypes.forEach(leaveType => this.getUserLeave(leaveType));
+      },
+      error: (error: any) => {
+        this.isLoading = false;
+        this.loadError = error.error?.message || error.message || 'Unable to load leave types.';
+        this.snackBar.open(this.loadError, 'Close', { duration: 4000 });
       }
-    })
+    });
   }
 
-  ulSub!: Subscription;
-  snackBar = inject(MatSnackBar);
-  getUserLeave(id: number, leaveTypes: LeaveType){
-    this.ulSub = this.leaveService.getUserLeave(this.data.id, id).subscribe(res => {
-      this.addNew(leaveTypes, res)
-    })
+  private getUserLeave(leaveType: LeaveType): void {
+    const subscription = this.leaveService.getUserLeave(this.data.id, leaveType.id).subscribe({
+      next: (userLeave: UserLeave) => this.addNew(leaveType, userLeave),
+      error: (error: any) => {
+        if (error.status === 404) {
+          this.addNew(leaveType);
+        } else {
+          this.loadError = `Unable to load ${leaveType.leaveTypeName} balance.`;
+          this.snackBar.open(this.loadError, 'Close', { duration: 4000 });
+        }
+        this.finishRecordLoad();
+      },
+      complete: () => this.finishRecordLoad()
+    });
+    this.recordSubs.add(subscription);
   }
 
-  ngOnDestroy(): void {
-    this.ulSub?.unsubscribe();
-    this.leaveTypeSub?.unsubscribe();
-    this.submit?.unsubscribe();
+  private finishRecordLoad(): void {
+    this.pendingRecordLoads -= 1;
+    this.isLoading = this.pendingRecordLoads > 0;
   }
 
   updateAllotted(index: number): void {
     const row = this.newData().at(index) as FormGroup;
+    if (row.get('typeName')?.value?.toUpperCase() === 'LOP') return;
 
-    // Get the initial value of noOfDays (stored at initialization)
-    const initialNoOfDays = row.get('initialNoOfDays')?.value || row.get('noOfDays')?.value;
+    const initialDays = Number(row.get('initialNoOfDays')?.value) || 0;
+    const addDays = Math.max(Number(row.get('addDays')?.value) || 0, 0);
+    const reduceDays = Math.max(Number(row.get('reduceDays')?.value) || 0, 0);
+    const takenDays = Number(row.get('takenLeaves')?.value) || 0;
+    const allottedDays = initialDays + addDays - reduceDays;
 
-    // Get the current value from the "Add" column
-    let addDays = row.get('addDays')?.value;
-
-    // If the "Add" field is empty or cleared, reset noOfDays to the original value
-    if (addDays === null || addDays === '' || addDays === undefined) {
-      row.get('noOfDays')?.setValue(initialNoOfDays); // Reset to initial value
-    } else {
-      // If a value is entered in the "Add" field, add it to the original noOfDays
-      addDays = Number(addDays) || 0; // Ensure we get a valid number
-      row.get('noOfDays')?.setValue(initialNoOfDays + addDays); // Update noOfDays
-    }
-
-    // Calculate the leave balance based on updated noOfDays
-    const takenLeaves = row.get('takenLeaves')?.value || 0;
-    const leaveBalance = row.get('noOfDays')?.value - takenLeaves;
-
-    // Update the leave balance
-    row.get('leaveBalance')?.setValue(leaveBalance);
+    row.patchValue({
+      noOfDays: allottedDays,
+      leaveBalance: allottedDays - takenDays
+    }, { emitEvent: false });
   }
 
+  maxReducibleDays(row: AbstractControl): number {
+    const allottedDays = Number(row.get('initialNoOfDays')?.value) || 0;
+    const takenDays = Number(row.get('takenLeaves')?.value) || 0;
+    return Math.max(allottedDays - takenDays, 0);
+  }
 
+  isReductionExcessive(row: AbstractControl): boolean {
+    return Number(row.get('reduceDays')?.value) > this.maxReducibleDays(row);
+  }
 
+  hasConflictingAdjustment(row: AbstractControl): boolean {
+    return Number(row.get('addDays')?.value) > 0 && Number(row.get('reduceDays')?.value) > 0;
+  }
 
+  onCancelClick(): void {
+    this.dialogRef.close();
+  }
 
+  onSubmit(): void {
+    if (
+      this.mainForm.invalid ||
+      !this.hasChanges ||
+      this.hasInvalidReductions ||
+      this.hasConflictingAdjustments ||
+      this.isSaving
+    ) return;
 
+    const updates = this.newData().controls
+      .filter(row =>
+        row.get('typeName')?.value?.toUpperCase() !== 'LOP' &&
+        (Number(row.get('addDays')?.value) > 0 || Number(row.get('reduceDays')?.value) > 0)
+      )
+      .map(row => ({
+        userId: Number(row.get('userId')?.value),
+        leaveTypeId: Number(row.get('leaveTypeId')?.value),
+        noOfDays: Number(row.get('noOfDays')?.value),
+        takenLeaves: Number(row.get('takenLeaves')?.value) || 0,
+        leaveBalance: Number(row.get('leaveBalance')?.value)
+      }));
 
+    if (!updates.length) return;
+    console.log(updates);
+    
+    this.isSaving = true;
+    this.submitSub = this.leaveService.updateUserLeave(updates).subscribe({
+      next: () => {
+        this.isSaving = false;
+        this.snackBar.open(`Leave updated successfully for ${this.data.name}.`, 'Close', { duration: 3000 });
+        this.dialogRef.close(true);
+      },
+      error: (error: any) => {
+        this.isSaving = false;
+        const message = error.error?.message || error.error || error.message || 'Unable to update leave balance.';
+        this.snackBar.open(String(message), 'Close', { duration: 4000 });
+      }
+    });
+  }
 
-
-
-
-
-
+  ngOnDestroy(): void {
+    this.leaveTypeSub?.unsubscribe();
+    this.recordSubs.unsubscribe();
+    this.submitSub?.unsubscribe();
+  }
 }

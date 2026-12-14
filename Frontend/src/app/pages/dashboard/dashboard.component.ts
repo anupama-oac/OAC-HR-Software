@@ -120,13 +120,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
   probationDues: any[] = [];
   announcements: Announcement[] = [];
 
-  // Employee-Specific Leave Balances & Granted Leaves Today
-  userLeaves: any[] = [];
+  // Leave balances used by dashboard KPI cards
   userCasualLeave?: any;
   userSickLeave?: any;
   userCompOff?: any;
-  userLop?: any;
-  leavesGrantedToday: { type: string; days: number; balance: number; date: Date }[] = [];
+  leavesGrantedToday: { type: string; days: number }[] = [];
   todayGrantNotificationMessage: string = '';
 
   // Celebration auto-popup tracking
@@ -164,7 +162,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   get isSuperAdmin(): boolean {
     const r = (this.roleName || '').toLowerCase().trim();
-    if (r === 'super administrator' || r === 'super admin' || r.includes('super admin')) {
+    if (r === 'super administrator' || r === 'hr & administration manager' || r === 'super admin' || r.includes('super admin')) {
       return true;
     }
     return false;
@@ -208,7 +206,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get isHrOrSuperAdmin(): boolean {
-    return this.roleName.toLowerCase() === 'super admin' || this.roleName.toLowerCase() === 'hr admin';
+    return this.roleName.toLowerCase() === 'super admin' || this.roleName.toLowerCase() === 'hr admin' || this.roleName === 'HR & ADMINISTRATION MANAGER';
   }
 
   get isFinanceRole(): boolean {
@@ -296,6 +294,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         this.userEmail = user?.email || '';
         // Synchronously resolve initial roleName from cached token to avoid initial null/empty render cycles
         const dLower = (user?.designationName || '').toLowerCase().trim();
+        console.log(user);
+        
         if (user?.designationName) {
           this.roleName = user.designationName;
         } else if (user?.roleName) {
@@ -305,6 +305,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         } else if (user?.role === 2 || user?.roleId === 2 || user?.designationId === 2) {
           this.roleName = 'HR Administrator';
         }
+        console.log(this.roleName);
         
         this.canAccessDraft = this.isSuperAdmin || this.isHrAdminOrExecutive || ['Super Administrator', 'HR Administrator', 'Super Admin', 'HR & ADMINISTRATION MANAGER'].includes(this.roleName);
 
@@ -357,6 +358,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   loadDashboardData(): void {
+    console.log('loading dashboard')
     this.isLoading = true;
     this.birthdaysLoaded = false;
     this.joiningsLoaded = false;
@@ -368,6 +370,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.loadProbationDues();
     this.loadAnnouncements();
     this.loadUserLeaves();
+    this.loadTodayLeaveCredits();
     this.loadFinanceExpenses();
   }
 
@@ -376,93 +379,75 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.userLeaveSub?.unsubscribe();
     this.userLeaveSub = this.leaveService.getUserLeaveByUser(this.userId).subscribe({
       next: (res: any[]) => {
-        this.userLeaves = res || [];
-        this.userCasualLeave = this.userLeaves.find(ul => ul.leaveType?.leaveTypeName === 'Casual Leave');
-        this.userSickLeave = this.userLeaves.find(ul => ul.leaveType?.leaveTypeName === 'Sick Leave');
-        this.userCompOff = this.userLeaves.find(ul => ul.leaveType?.leaveTypeName === 'Comp Off');
-        this.userLop = this.userLeaves.find(ul => ul.leaveType?.leaveTypeName === 'LOP');
-
-        this.checkLeavesGrantedToday();
+        const userLeaves = res || [];
+        this.userCasualLeave = userLeaves.find(ul => ul.leaveType?.leaveTypeName === 'Casual Leave');
+        this.userSickLeave = userLeaves.find(ul => ul.leaveType?.leaveTypeName === 'Sick Leave');
+        this.userCompOff = userLeaves.find(ul => ul.leaveType?.leaveTypeName === 'Comp Off');
       },
       error: (err) => console.warn('Could not load user leaves:', err)
     });
   }
 
-  checkLeavesGrantedToday(): void {
-    const today = new Date();
-    const isSameDate = (d1: any) => {
-      if (!d1) return false;
-      const dt = new Date(d1);
-      return (
-        dt.getDate() === today.getDate() &&
-        dt.getMonth() === today.getMonth() &&
-        dt.getFullYear() === today.getFullYear()
-      );
-    };
+  loadTodayLeaveCredits(): void {
+    this.leavesGrantedToday = [];
+    this.todayGrantNotificationMessage = '';
+    if (!this.userId) return;
 
-    const granted: { type: string; days: number; balance: number; date: Date }[] = [];
-
-    // 1. Check user leaves updated or created today
-    this.userLeaves.forEach((ul) => {
-      const typeName = ul.leaveType?.leaveTypeName || '';
-      if ((isSameDate(ul.updatedAt) || isSameDate(ul.createdAt)) && ['Casual Leave', 'Sick Leave', 'Comp Off'].includes(typeName)) {
-        granted.push({
-          type: typeName,
-          days: 1,
-          balance: Number(ul.leaveBalance) || 0,
-          date: new Date(ul.updatedAt || ul.createdAt || today)
-        });
-      }
-    });
-
-    this.leavesGrantedToday = granted;
-
-    // 2. Also check notifications from today for leave grants
     this.notifSub?.unsubscribe();
     this.notifSub = this.messagesService.getUserNotifications(this.userId).subscribe({
       next: (res: any) => {
         const raw = res as any;
-        const list: any[] = Array.isArray(raw) ? raw : (raw?.notifications || raw?.items || []);
-        const todayNotifs = list.filter((n: any) => n?.createdAt && isSameDate(n.createdAt));
-        const grantNotif = todayNotifs.find((n: any) => {
-          const msg = (n?.message || '').toLowerCase();
-          return msg.includes('granted') || msg.includes('sick leave') || msg.includes('casual leave') || msg.includes('comp-off') || msg.includes('compo off');
+        const notifications: any[] = Array.isArray(raw)
+          ? raw
+          : (raw?.notifications || raw?.items || []);
+        const today = new Date();
+        const isToday = (value: any) => {
+          if (!value) return false;
+          const date = new Date(value);
+          return date.getDate() === today.getDate()
+            && date.getMonth() === today.getMonth()
+            && date.getFullYear() === today.getFullYear();
+        };
+        const leaveTypes = [
+          { type: 'Sick Leave', pattern: /\b(\d+)\s+sick\s+leaves?\b/i },
+          { type: 'Casual Leave', pattern: /\b(\d+)\s+casual\s+leaves?\b/i },
+          { type: 'Comp Off', pattern: /\b(\d+)\s+comp[- ]off(?:\s+days?)?\b/i }
+        ];
+        const creditedDays = new Map<string, number>();
+
+        notifications.forEach((notification: any) => {
+          if (!isToday(notification?.createdAt)) return;
+
+          const message = String(notification.message || '');
+          if (!/\b(?:granted|credited|allocated)\b/i.test(message)) return;
+
+          leaveTypes.forEach(({ type, pattern }) => {
+            const days = Number(pattern.exec(message)?.[1]);
+            if (Number.isInteger(days) && days > 0) {
+              creditedDays.set(type, (creditedDays.get(type) || 0) + days);
+            }
+          });
         });
 
-        if (grantNotif) {
-          this.todayGrantNotificationMessage = grantNotif.message;
-          const msgLower = grantNotif.message.toLowerCase();
-          const hasType = (t: string) => this.leavesGrantedToday.some((g) => g.type.toLowerCase() === t.toLowerCase());
+        this.leavesGrantedToday = leaveTypes
+          .filter(({ type }) => creditedDays.has(type))
+          .map(({ type }) => ({ type, days: creditedDays.get(type)! }));
 
-          if (!hasType('Sick Leave') && (msgLower.includes('sick') || msgLower.includes('granted'))) {
-            this.leavesGrantedToday.push({
-              type: 'Sick Leave',
-              days: 1,
-              balance: Number(this.userSickLeave?.leaveBalance || 1),
-              date: new Date(grantNotif.createdAt)
-            });
-          }
-
-          if (!hasType('Casual Leave') && (msgLower.includes('casual') || msgLower.includes('granted'))) {
-            this.leavesGrantedToday.push({
-              type: 'Casual Leave',
-              days: 1,
-              balance: Number(this.userCasualLeave?.leaveBalance || 1),
-              date: new Date(grantNotif.createdAt)
-            });
-          }
-
-          if (!hasType('Comp Off') && (msgLower.includes('comp-off') || msgLower.includes('compo off'))) {
-            this.leavesGrantedToday.push({
-              type: 'Comp Off',
-              days: 1,
-              balance: Number(this.userCompOff?.leaveBalance || 1),
-              date: new Date(grantNotif.createdAt)
-            });
-          }
+        if (this.leavesGrantedToday.length) {
+          const summary = this.leavesGrantedToday
+            .map(({ type, days }) => {
+              const dayLabel = type === 'Comp Off'
+                ? (days === 1 ? ' day' : ' days')
+                : (days === 1 ? '' : ' days');
+              return `${days} ${type}${dayLabel}`;
+            })
+            .join(' and ');
+          const totalDays = this.leavesGrantedToday.reduce((total, credit) => total + credit.days, 0);
+          this.todayGrantNotificationMessage =
+            `${summary} ${totalDays === 1 ? 'was' : 'were'} credited to you for ${this.currentYear}.`;
         }
       },
-      error: () => {}
+      error: (err) => console.warn('Could not load leave-credit notifications:', err)
     });
   }
 
@@ -470,6 +455,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.reportingManagerSub?.unsubscribe();
     this.reportingManagerSub = this.usersService.getUserPersonalDetails().subscribe({
       next: (users) => {
+        console.log(users);
+        
         const rmUsers = (users || []).filter((u: any) =>
           Number(u.reportingMangerId ?? u.reportingManagerId) === Number(this.userId)
         );
@@ -544,11 +531,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   loadPendingLeaves(): void {
+    console.log('1111111111111111111111');
     this.leaveSub?.unsubscribe();
-    if (this.isHrAdminOrExecutive) {
-      // Super Admin and HR (SA, HR Admin, HR Executive): show all company-wide pending leaves
+    console.log('Loading pending leaves for userId:', this.userId, 'Role Name:', this.roleName, 'Is Super Admin:', this.isSuperAdmin);
+    if (this.isSuperAdmin) {
+      // Super Admin sees all company-wide pending leaves; everyone else sees their own requests.
       this.leaveSub = this.leaveService.getRequestedLeaves(1, 6).subscribe({
         next: (res: any) => {
+          console.log('Fetched requested leaves for Super Admin:', res);
           this.pendingLeaves = res?.items || [];
           this.totalPendingLeavesCount = res?.count || this.pendingLeaves.length;
           this.isLoading = false;
@@ -985,10 +975,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
         return 'medical_services';
       case 'Comp Off':
         return 'event_repeat';
-      case 'Maternity Leave':
-        return 'child_friendly';
-      case 'LOP':
-        return 'do_not_disturb_on';
       default:
         return 'event_available';
     }
@@ -1002,10 +988,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
         return 'tile-sick';
       case 'Comp Off':
         return 'tile-compoff';
-      case 'Maternity Leave':
-        return 'tile-maternity';
-      case 'LOP':
-        return 'tile-lop';
       default:
         return 'tile-default';
     }
@@ -1143,7 +1125,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   openExpenseDetail(id: number): void {
     if (!id) return;
-    this.router.navigateByUrl(`/login/viewApproval/openexpenses/${id}`);
+    this.router.navigateByUrl(`/login/payments/openexpenses/${id}`);
   }
 
   approveExpenseDirectly(expense: any, event?: Event): void {

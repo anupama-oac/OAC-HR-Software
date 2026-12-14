@@ -87,7 +87,34 @@ export class MonthWiseLogComponent implements OnInit, OnDestroy {
       try {
         const user = JSON.parse(token);
         this.currentUser = user;
-        this.getRoleById(user.role, user.id);
+        const userId = Number(user?.id);
+        if (!Number.isInteger(userId) || userId <= 0) {
+          console.error('Cannot load payslips: the current session has no valid user ID.');
+          return;
+        }
+
+        const roleName = String(user?.roleName || user?.designationName || user?.role?.roleName || '')
+          .trim()
+          .toLowerCase();
+        const adminRoleNames = [
+          'super administrator',
+          'super admin',
+          'hr administrator',
+          'hr admin',
+          'hr & administration manager'
+        ];
+        if (user?.isSuperAdmin === true || adminRoleNames.includes(roleName)) {
+          this.loadAdminPayslipView();
+          return;
+        }
+
+        const roleValue = user?.roleId ?? (typeof user?.role === 'object' ? user.role?.id : user?.role);
+        const roleId = Number(roleValue);
+        if (Number.isInteger(roleId) && roleId > 0) {
+          this.getRoleById(roleId, userId);
+        } else {
+          this.getUserById(userId);
+        }
       } catch (err) {
         console.error('Failed to parse user session:', err);
       }
@@ -105,34 +132,50 @@ export class MonthWiseLogComponent implements OnInit, OnDestroy {
   // Authorization & Initial Data Fetch
   // --------------------------------------------------------------------------
   getRoleById(roleId: number, userId: number): void {
+    if (!Number.isInteger(roleId) || roleId <= 0) {
+      this.getUserById(userId);
+      return;
+    }
+
     this.roleSub = this.roleService.getRoleById(roleId).subscribe(role => {
       const rLower = (role.roleName || '').toLowerCase().trim();
       if (rLower === 'super administrator' || rLower === 'hr administrator' || rLower === 'hr & administration manager') {
-        this.isAdmin = true;
-        this.admin = true;
-        this.getMonthlyLog();
-        this.loadAllEmployees();
+        this.loadAdminPayslipView();
       } else {
         this.getUserById(userId);
       }
+    }, err => {
+      console.error('Failed to resolve payslip role:', err);
+      this.getUserById(userId);
     });
   }
 
+  private loadAdminPayslipView(): void {
+    this.isAdmin = true;
+    this.admin = true;
+    this.getMonthlyLog();
+    this.loadAllEmployees();
+  }
+
   getUserById(userId: number): void {
+    if (!Number.isInteger(userId) || userId <= 0) {
+      console.error('Cannot load payslips: a valid user ID is required.');
+      return;
+    }
+
     this.userSub = this.usersService.getUserById(userId).subscribe(user => {
-      if (
-        !user.userPosition ||
-        (user.userPosition && user.userPosition.designation?.designationName !== 'FINANCE MANAGER' && (user.userPosition.designation?.designationName || '').toUpperCase() !== 'HR & ADMINISTRATION MANAGER')
-      ) {
+      const designationName = String(user?.userPosition?.designation?.designationName || '')
+        .trim()
+        .toLowerCase();
+      if (!['finance manager', 'hr & administration manager'].includes(designationName)) {
         this.admin = false;
         this.id = userId;
         this.getMonthlyLogByUser(userId);
       } else {
-        this.isAdmin = true;
-        this.admin = true;
-        this.getMonthlyLog();
-        this.loadAllEmployees();
+        this.loadAdminPayslipView();
       }
+    }, err => {
+      console.error('Failed to load user details for payslips:', err);
     });
   }
 

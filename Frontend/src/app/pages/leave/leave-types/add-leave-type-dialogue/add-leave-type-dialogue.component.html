@@ -42,6 +42,21 @@
       </div>
     }
 
+    @if (isLoadingLeaveType) {
+      <div class="leave-type-loading">
+        <mat-spinner diameter="20"></mat-spinner>
+        <span>Loading saved leave eligibility...</span>
+      </div>
+    }
+
+    @if (leaveTypeLoadError) {
+      <div class="leave-type-load-error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ leaveTypeLoadError }}</span>
+        <button mat-stroked-button type="button" (click)="loadLeaveTypeForEdit()">Retry</button>
+      </div>
+    }
+
     <!-- Quick Suggestions Presets -->
     @if (!isCoreType) {
       <div class="presets-section">
@@ -60,6 +75,7 @@
               class="preset-chip"
               [class.active]="isPresetSelected(preset.name)"
               (click)="selectPreset(preset)"
+              [disabled]="isLoadingLeaveType || !!leaveTypeLoadError"
               [matTooltip]="preset.description">
               <mat-icon class="preset-icon">{{ preset.icon }}</mat-icon>
               <span class="preset-name">{{ preset.name }}</span>
@@ -102,6 +118,7 @@
               type="button"
               class="btn-input-clear"
               (click)="clearName()"
+              [disabled]="isLoadingLeaveType || !!leaveTypeLoadError"
               matTooltip="Clear input"
               aria-label="Clear input">
               <mat-icon>close</mat-icon>
@@ -119,6 +136,56 @@
           }
         </mat-form-field>
       </div>
+
+      @if (!isCoreType) {
+        <section class="eligibility-section" aria-labelledby="eligibilityHeading">
+          <div class="eligibility-heading">
+            <div>
+              <h3 id="eligibilityHeading">Employee eligibility</h3>
+              <p>Choose who can request this leave type. By default, it is available to everyone.</p>
+            </div>
+            <span class="eligibility-badge">
+              {{ restrictToSelectedEmployees ? 'Restricted' : 'Company-wide' }}
+            </span>
+          </div>
+
+          <mat-checkbox
+            [checked]="restrictToSelectedEmployees"
+            (change)="setEmployeeRestriction($event.checked)"
+            [disabled]="isSubmitting || isLoadingLeaveType || !!leaveTypeLoadError">
+            Only selected employees can use this leave type
+          </mat-checkbox>
+
+          @if (restrictToSelectedEmployees) {
+            @if (isLoadingEmployees) {
+              <div class="employee-loading">
+                <mat-spinner diameter="20"></mat-spinner>
+                <span>Loading employees...</span>
+              </div>
+            } @else if (employeeLoadError) {
+              <div class="employee-load-error" role="alert">
+                <mat-icon>error_outline</mat-icon>
+                <span>{{ employeeLoadError }}</span>
+              </div>
+            } @else {
+              <mat-form-field appearance="outline" class="w-100 modern-field employee-select">
+                <mat-label>Eligible employees</mat-label>
+                <mat-select formControlName="applicableEmployeeIds" multiple>
+                  @for (employee of employees; track employee.id) {
+                    <mat-option [value]="employee.id">
+                      {{ employee.name }}{{ employee.empNo ? ' (' + employee.empNo + ')' : '' }}
+                    </mat-option>
+                  }
+                </mat-select>
+                <mat-hint>{{ selectedEmployeeCount }} employee(s) selected</mat-hint>
+                @if (leaveTypeForm.controls.applicableEmployeeIds.hasError('required') && leaveTypeForm.controls.applicableEmployeeIds.touched) {
+                  <mat-error>Select at least one employee</mat-error>
+                }
+              </mat-form-field>
+            }
+          }
+        </section>
+      }
     </form>
 
     <!-- Dynamic Live Policy Preview Card -->
@@ -181,7 +248,7 @@
       color="primary"
       class="btn-save"
       (click)="onSubmit()"
-      [disabled]="leaveTypeForm.invalid || isSubmitting || isUnchanged">
+      [disabled]="leaveTypeForm.invalid || isSubmitting || isUnchanged || isLoadingLeaveType || !!leaveTypeLoadError">
       @if (isSubmitting) {
         <mat-spinner diameter="18" class="spinner"></mat-spinner>
         <span>Saving...</span>

@@ -176,6 +176,20 @@ services:
       EXPENSE_SERVICE_URL: http://expense-service:4003
       PAYROLL_SERVICE_URL: http://payroll-service:4004
       JWT_SECRET: ${JWT_SECRET:-s1@e2c3r4e5t6}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-oac_softwares}
+      DB_PASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      AUTH_DB_NAME: oac_auth_db
+      LEAVE_DB_NAME: oac_leave_db
+      EXPENSE_DB_NAME: oac_expense_db
+      PAYROLL_DB_NAME: oac_payroll_db
+      BACKUP_DIR: /app/backups
+      BACKUP_CRON: ${BACKUP_CRON:-0 2 1 * *}
+      BACKUP_TIMEZONE: ${BACKUP_TIMEZONE:-Asia/Kolkata}
+      BACKUP_RETENTION_MONTHS: ${BACKUP_RETENTION_MONTHS:-12}
+    volumes:
+      - aerohr_backups:/app/backups
     networks:
       - oac-network
 
@@ -195,6 +209,8 @@ services:
 
 volumes:
   postgres_data:
+    driver: local
+  aerohr_backups:
     driver: local
 
 networks:

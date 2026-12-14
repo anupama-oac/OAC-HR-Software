@@ -5,13 +5,33 @@ const LeaveType = require('../models/leaveType');
 const { Op, fn, col, where } = require('sequelize');
 const { sequelize } = require('../config/database');
 
+const parseApplicableEmployeeIds = (employeeIds) => {
+  if (employeeIds === undefined || employeeIds === null) {
+    return { value: null };
+  }
 
+  if (!Array.isArray(employeeIds) || employeeIds.length === 0) {
+    return { error: 'Select at least one employee or make the leave type available to everyone.' };
+  }
+
+  const parsedIds = employeeIds.map(Number);
+  if (parsedIds.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    return { error: 'Selected employee IDs must be positive integers.' };
+  }
+
+  return { value: [...new Set(parsedIds)] };
+};
 
 exports.createLeaveType = async (req, res) => {
   try {
-    const { leaveTypeName } = req.body;
+    const { leaveTypeName, applicableEmployeeIds } = req.body;
     if (!leaveTypeName || !leaveTypeName.trim()) {
       return res.status(400).json({ message: 'Leave type name is required' });
+    }
+
+    const eligibility = parseApplicableEmployeeIds(applicableEmployeeIds);
+    if (eligibility.error) {
+      return res.status(400).json({ message: eligibility.error });
     }
 
     const trimmedName = leaveTypeName.trim();
@@ -26,13 +46,37 @@ exports.createLeaveType = async (req, res) => {
       return res.status(400).json({ message: `Leave type '${trimmedName}' already exists` });
     }
 
-    const leaveType = await LeaveType.create({ leaveTypeName: trimmedName });
+    const leaveType = await LeaveType.create({
+      leaveTypeName: trimmedName,
+      applicableEmployeeIds: eligibility.value
+    });
     return res.status(201).json({
       message: 'Leave type created successfully',
       leaveType
     });
   } catch (error) {
     console.error('Error creating leave type:', error);
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+exports.getLeaveTypeById = async (req, res) => {
+  try {
+    const leaveTypeId = Number(req.params.id);
+    if (!Number.isSafeInteger(leaveTypeId) || leaveTypeId <= 0) {
+      return res.status(400).json({ message: 'A valid leave type ID is required.' });
+    }
+
+    const leaveType = await LeaveType.findByPk(leaveTypeId, {
+      attributes: ['id', 'leaveTypeName', 'applicableEmployeeIds']
+    });
+    if (!leaveType) {
+      return res.status(404).json({ message: 'Leave type not found.' });
+    }
+
+    return res.status(200).json(leaveType);
+  } catch (error) {
+    console.error('Error fetching leave type:', error);
     return res.status(500).json({ message: error.message });
   }
 };
@@ -116,7 +160,7 @@ exports.deleteLeaveType = async (req, res) => {
     }
 
     // Protect core system leave types
-    const protectedTypes = ['Casual Leave', 'Sick Leave', 'Comp Off', 'LOP', 'Maternity Leave'];
+    const protectedTypes = ['Casual Leave', 'Sick Leave', 'Comp Off', 'LOP'];
     if (protectedTypes.includes(leaveType.leaveTypeName)) {
       return res.status(400).json({
         message: `'${leaveType.leaveTypeName}' is a core system leave type and cannot be deleted.`
@@ -138,8 +182,9 @@ exports.deleteLeaveType = async (req, res) => {
 exports.updateLeaveType = async (req, res) => {
   try {
     const leaveTypeId = parseInt(req.params.id, 10);
-    const { leaveTypeName } = req.body;
-
+    const { leaveTypeName, applicableEmployeeIds } = req.body;
+    console.log(leaveTypeId, leaveTypeName, applicableEmployeeIds);
+    
     if (!leaveTypeName || !leaveTypeName.trim()) {
       return res.status(400).json({ message: 'Leave type name is required' });
     }
@@ -168,12 +213,32 @@ exports.updateLeaveType = async (req, res) => {
       return res.status(400).json({ message: `Another leave type with name '${trimmedName}' already exists` });
     }
 
-    leaveType.leaveTypeName = trimmedName;
-    await leaveType.save();
+    const updates = { leaveTypeName: trimmedName };
+    const updatesEligibility = Object.prototype.hasOwnProperty.call(req.body, 'applicableEmployeeIds');
+    if (updatesEligibility) {
+      const eligibility = parseApplicableEmployeeIds(applicableEmployeeIds);
+      if (eligibility.error) {
+        return res.status(400).json({ message: eligibility.error });
+      }
+      updates.applicableEmployeeIds = eligibility.value;
+    }
+
+    await LeaveType.update(updates, { where: { id: leaveTypeId } });
+    const savedLeaveType = await LeaveType.findByPk(leaveTypeId);
+    if (!savedLeaveType) {
+      return res.status(404).json({ message: `Leave type with id ${leaveTypeId} not found` });
+    }
+
+    if (
+      updatesEligibility &&
+      JSON.stringify(savedLeaveType.applicableEmployeeIds) !== JSON.stringify(updates.applicableEmployeeIds)
+    ) {
+      throw new Error('Leave type employee eligibility did not persist.');
+    }
 
     return res.json({
       message: 'Leave type updated successfully',
-      leaveType
+      leaveType: savedLeaveType
     });
   } catch (error) {
     console.error('Error updating leave type:', error);

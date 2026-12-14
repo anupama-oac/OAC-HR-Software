@@ -62,7 +62,7 @@ export class ExpenseComponent implements OnInit, OnDestroy {
   }
 
   goBack(): void {
-    this.router.navigateByUrl('login/viewApproval/viewexpenses');
+    this.router.navigateByUrl('login/payments/viewexpenses');
   }
 
   pettyCashBalance: number = 0;
@@ -73,6 +73,7 @@ export class ExpenseComponent implements OnInit, OnDestroy {
   isSuperAdmin = false;
   isFinanceManager = false;
   isOperationsManager = false;
+  isHrUser = false;
   canAssignEmployee = false;
   usersList: User[] = [];
   loggedInUserId!: number;
@@ -94,6 +95,10 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     const rLower = (roleName || '').toLowerCase().trim();
     const dLower = (designationName || '').toLowerCase().trim();
     const sysRole = (rawUser?.systemRoleName || '').toLowerCase().trim();
+    const rawRole = (rawUser?.roleName || '').toLowerCase().trim();
+    this.isHrUser = [rLower, dLower, sysRole, rawRole].some(role =>
+      role.includes('hr') || role.includes('human resource')
+    );
 
     const isSuperOrAdmin =
       Boolean(rawUser?.isSuperAdmin) ||
@@ -125,6 +130,17 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     this.isFinanceManager = isFinance;
     this.isOperationsManager = isOperations;
     this.canAssignEmployee = isSuperOrAdmin || isFinance || isOperations;
+
+    const expenseTypeControl = this.expenseForm.get('expenseType');
+    if (this.isHrUser && !this.editStatus && expenseTypeControl) {
+      expenseTypeControl.setValidators(Validators.required);
+      if (!expenseTypeControl.value) {
+        expenseTypeControl.setValue('Company Expense');
+      }
+    } else {
+      expenseTypeControl?.clearValidators();
+    }
+    expenseTypeControl?.updateValueAndValidity();
 
     if (this.canAssignEmployee) {
       if (this.usersList.length === 0) {
@@ -184,6 +200,7 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     paymentMode: [''],
     currency: <any>['INR'],
     totalAmount: [0],
+    expenseType: [''],
     userId: [null as any]
   });
 
@@ -192,22 +209,42 @@ export class ExpenseComponent implements OnInit, OnDestroy {
   fileName!: string;
   piNo: string;
   savedImageUrl: any[] = [];
+  private isExpenseLocked(status?: string): boolean {
+    const s = (status || '').toLowerCase().trim();
+    return (
+      s === 'completed' ||
+      s === 'paymentcompleted' ||
+      s === 'fm approved' ||
+      s === 'om approved' ||
+      s === 'amount transferred' ||
+      s === 'bank slip issued' ||
+      s === 'card payment success' ||
+      s.includes('completed') ||
+      s.includes('transferred') ||
+      s.includes('approved')
+    );
+  }
+
   patchdata(id: number) {
-    console.log(id);
     this.editStatus = true;
     this.piSub = this.expenseService.getExpenseById(id).subscribe((pi: any) => {
-      console.log(pi);
-      
       const inv: Expense = pi.pi;
-      this.piNo = inv.expenseNumber
+      if (this.isExpenseLocked(inv?.status)) {
+        this.snackBar.open('Approved, transferred, or completed expenses cannot be edited.', 'Close', { duration: 3500 });
+        this.router.navigateByUrl('login/payments/viewexpenses');
+        return;
+      }
+
+      this.piNo = inv.expenseNumber;
       this.expenseForm.patchValue({
         userId: inv.userId,
         exNo: inv.expenseNumber,
         status: inv.status,
         paymentMode: inv.paymentMode,
-        notes: (inv as any).description || inv.notes, 
+        notes: (inv as any).description || inv.notes,
         totalAmount: inv.amount,
-        currency: inv.currency
+        currency: inv.currency,
+        expenseType: inv.expenseType || ''
       });
 
       if (this.canAssignEmployee && (inv as any).userId) {
@@ -216,17 +253,22 @@ export class ExpenseComponent implements OnInit, OnDestroy {
         this.expenseForm.patchValue({ userId: this.loggedInUserId });
       }
 
-      for (let index = 0; index < pi.signedUrl.length; index++) {
-        this.addDoc(pi.pi.url[index])
+      const urls = pi.signedUrl || [];
+      if (urls.length > 0) {
+        for (let index = 0; index < urls.length; index++) {
+          this.addDoc(pi.pi.url[index]);
+        }
+      } else {
+        this.addDoc();
       }
 
       if (inv.url) {
-        this.savedImageUrl = (pi.signedUrl || []).map((u: any) => {
-           let urlStr = u;
-           while(urlStr && typeof urlStr === 'object' && urlStr.url) {
-             urlStr = urlStr.url;
-           }
-           return urlStr;
+        this.savedImageUrl = urls.map((u: any) => {
+          let urlStr = u;
+          while (urlStr && typeof urlStr === 'object' && urlStr.url) {
+            urlStr = urlStr.url;
+          }
+          return urlStr;
         });
       }
     });
@@ -239,25 +281,34 @@ export class ExpenseComponent implements OnInit, OnDestroy {
   onFileSelected(event: Event, i: number): void {
     const input = event.target as HTMLInputElement;
     const file: any = input.files?.[0];
-    this.fileType[i] = file.type.split('/')[1]
-    if (!this.allowedFileTypes.includes(this.fileType[i])) {
+    if (!file) return;
+
+    const mimeSubtype = file.type ? file.type.split('/')[1] : '';
+    const ext = file.name ? file.name.split('.').pop()?.toLowerCase() : '';
+    this.fileType[i] = mimeSubtype || ext;
+    if (!this.allowedFileTypes.includes(mimeSubtype) && !['pdf', 'jpeg', 'jpg', 'png', 'txt'].includes(ext || '')) {
       alert('Invalid file type. Please select a PDF, JPEG, JPG, TXT or PNG file.');
+      input.value = '';
       return;
     }
-    if (file) {
-        const inv = this.ivNum;
-        const name = `${inv}_${i}`;
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('name', name);
 
-        this.uploadSub = this.expenseService.uploadExpense(formData).subscribe({
-            next: (invoice) => {
-                this.doc().at(i).get('url')?.setValue(invoice.fileUrl);
-                this.imageUrl[i] = invoice.fileUrl;
-            }
-        });
-    }
+    const inv = this.ivNum || this.piNo || 'EXP';
+    const name = `${inv}_${i}`;
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('name', name);
+
+    this.uploadSub = this.expenseService.uploadExpense(formData).subscribe({
+      next: (invoice) => {
+        this.doc().at(i).get('url')?.setValue(invoice.fileUrl);
+        this.imageUrl[i] = invoice.fileUrl;
+        input.value = '';
+      },
+      error: (err) => {
+        input.value = '';
+        this.snackBar.open(err.error?.message || 'Error uploading document', 'Close', { duration: 3500 });
+      }
+    });
   }
 
   doc(): FormArray {
@@ -278,6 +329,7 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     this.deleteSub = this.expenseService.deleteUploaded(this.route.snapshot.params['id'], i).subscribe(()=>{
       this.savedImageUrl[i] = '';
       this.imageUrl[i] = '';
+      this.doc().at(i)?.get('url')?.setValue('');
       this.snackBar.open("Document is deleted successfully...","" ,{duration:3000})
       this.isImageUploaded()
     });
@@ -387,14 +439,12 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     const modeLower = (formValue.paymentMode || '').toLowerCase().trim();
     let currentStatus = formValue.status;
 
-    if (!this.editStatus) {
-      if (modeLower === 'card') {
-        currentStatus = 'Pending Operations Approval';
-      } else if (modeLower === 'petty cash' || modeLower === 'pettycash') {
-        currentStatus = 'Completed';
-      } else {
-        currentStatus = 'Pending Finance Approval';
-      }
+    if (modeLower === 'card') {
+      currentStatus = 'Pending Operations Approval';
+    } else if (modeLower === 'petty cash' || modeLower === 'pettycash') {
+      currentStatus = 'Completed';
+    } else {
+      currentStatus = 'Pending Finance Approval';
     }
 
     const rawUrls = formValue.url || [];
@@ -418,9 +468,9 @@ export class ExpenseComponent implements OnInit, OnDestroy {
         next: (res) => {
           this.snackBar.open("Expense updated succesfully...","" ,{duration:3000})
           if(this.roleName === 'Super Administrator' || this.roleName === 'Administrator'){
-            this.router.navigateByUrl('login/viewApproval/viewexpenses');
+            this.router.navigateByUrl('login/payments/viewexpenses');
           }else{
-            this.router.navigateByUrl('login/viewApproval/viewexpenses');
+            this.router.navigateByUrl('login/payments/viewexpenses');
           }
         },
         error: (err) => {
@@ -431,7 +481,7 @@ export class ExpenseComponent implements OnInit, OnDestroy {
       this.submit = this.expenseService.addExpense(payload).subscribe({
         next: () => {
           this.snackBar.open("Expense added succesfully...","" ,{duration:3000})
-          this.router.navigateByUrl('login/viewApproval/viewexpenses');
+          this.router.navigateByUrl('login/payments/viewexpenses');
         },
         error: (err) => {
           alert(err.error?.message || "Error adding expense");

@@ -54,7 +54,10 @@ export class LeaveGraphsComponent implements OnInit, OnDestroy {
   getLeaveType(): void {
     this.ltSub = this.leaveService.getLeaveType().subscribe({
       next: (leaveTypes) => {
-        this.leaveTypes = leaveTypes;
+        this.leaveTypes = leaveTypes.filter(leaveType =>
+          !leaveType.applicableEmployeeIds?.length ||
+          leaveType.applicableEmployeeIds.includes(Number(this.userId))
+        );
         this.fetchLeaveCounts(); // Call fetchLeaveCounts after leaveTypes are fetched
       },
       error: (error) => {

@@ -1,0 +1,136 @@
+<main class="comp-off-report-page">
+  <section class="report-toolbar">
+    <div class="toolbar-heading">
+      <button mat-icon-button type="button" aria-label="Back to holidays" routerLink="/login/holiday">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <div>
+        <h1>Employee Comp-Off Allotment Details</h1>
+        <p>Overview of compensatory off days allotted to each employee</p>
+      </div>
+    </div>
+
+    <div class="toolbar-actions">
+      <button mat-stroked-button type="button" (click)="showHolidays = !showHolidays">
+        <mat-icon>celebration</mat-icon>
+        {{ showHolidays ? 'Hide Holidays' : 'View Holidays' }}
+      </button>
+      <button mat-icon-button type="button" aria-label="Refresh report" (click)="refresh()">
+        <mat-icon>refresh</mat-icon>
+      </button>
+    </div>
+
+    <div class="report-filters">
+      <mat-form-field appearance="outline" class="employee-search">
+        <mat-label>Search Employee</mat-label>
+        <input matInput [(ngModel)]="searchText" placeholder="Search by name, employee number, or email">
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="year-select">
+        <mat-label>Year</mat-label>
+        <mat-select [(ngModel)]="selectedYear" (selectionChange)="onYearChange($event.value)">
+          @for (year of availableYears; track year) {
+            <mat-option [value]="year">{{ year }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-checkbox [(ngModel)]="showOnlyWithCompOff">
+        Show only employees with comp-off
+      </mat-checkbox>
+    </div>
+  </section>
+
+  @if (showHolidays) {
+    <section class="holiday-panel">
+      <h2>Holidays - {{ selectedYear }}</h2>
+      @if (holidays.length) {
+        <div class="holiday-list">
+          @for (holiday of holidays; track holiday.id) {
+            <div class="holiday-chip">
+              <span>{{ holiday.name }}</span>
+              <small>{{ holiday.date | date:'dd/MM' }}</small>
+              @if (holiday.allocatedEmployeeCount) {
+                <small>{{ holiday.allocatedEmployeeCount }} allotted</small>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty-message">No holidays found for {{ selectedYear }}.</p>
+      }
+    </section>
+  }
+
+  @if (isLoading) {
+    <div class="report-state">
+      <mat-spinner diameter="38"></mat-spinner>
+      <span>Loading Comp-Off report...</span>
+    </div>
+  } @else if (errorMessage) {
+    <div class="report-state error-state">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ errorMessage }}</span>
+    </div>
+  } @else {
+    <section class="report-table-card">
+      <div class="report-table-scroll">
+        <table class="employee-report-table">
+          <thead>
+            <tr>
+              <th>Emp No</th>
+              <th>Employee Name</th>
+              <th>Email</th>
+              <th>Allotted<br>Days</th>
+              <th>Availed<br>Days</th>
+              <th>Balance<br>Days</th>
+              <th>Allotted Holidays</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filteredRows; track row.employee.id) {
+              <tr>
+                <td>{{ row.employee.empNo || '-' }}</td>
+                <td class="employee-name">{{ row.employee.name || '-' }}</td>
+                <td>{{ row.employee.userPosition?.officialMailId || row.employee.email || '-' }}</td>
+                <td><span class="number-badge allotted">{{ row.allottedDays }}</span></td>
+                <td><span class="number-badge availed">{{ row.availedDays }}</span></td>
+                <td><span class="number-badge balance">{{ row.balanceDays }}</span></td>
+                <td>
+                  <div class="holiday-list">
+                    @for (holiday of row.holidays; track holiday.id) {
+                      <span class="holiday-chip">
+                        {{ holiday.name }}
+                        <small>{{ holiday.date | date:'dd/MM' }}</small>
+                      </span>
+                    } @empty {
+                      <span class="no-holidays">-</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    aria-label="View employee Comp-Off details"
+                    (click)="openEmployeeDetails(row)"
+                  >
+                    <mat-icon>visibility</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="empty-cell" colspan="8">
+                  {{ searchText ? 'No employees match your search.' : 'No employees with Comp Off found for this year.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</main>

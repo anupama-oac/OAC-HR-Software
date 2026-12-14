@@ -128,6 +128,31 @@
       <div class="table-card">
         <div class="table-scroll-container">
           <table formArrayName="payrolls" class="salary-grid-table">
+            <colgroup>
+              <col class="column-employee">
+              <col class="column-rate">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              <col class="column-earning" [class.column-earning-january]="month === 'January'">
+              @if (month === 'January') {
+                <col class="column-earning column-earning-january">
+                <col class="column-earning column-earning-january">
+                <col class="column-earning column-earning-january">
+                <col class="column-earning column-earning-january">
+              }
+              <col class="column-deduction">
+              <col class="column-deduction">
+              <col class="column-deduction">
+              <col class="column-deduction">
+              <col class="column-deduction">
+              <col class="column-deduction">
+              <col class="column-net">
+            </colgroup>
             <!-- Tier 1 Group Header -->
             <thead>
               <tr class="header-group-row">

@@ -95,6 +95,10 @@ updateLeaveStatus(id: number, payload: any): Observable<any> {
     );
   }
 
+  getLeaveTypeById(id: number): Observable<LeaveType> {
+    return this.http.get<LeaveType>(`${this.apiUrl}/leaveType/${id}`);
+  }
+
   deleteLeaveType(id: number) {
     return this.http.delete(this.apiUrl + "/leaveType/" + id);
   }
@@ -137,8 +141,28 @@ updateLeaveStatus(id: number, payload: any): Observable<any> {
     return this.http.get<any[]>(`${this.apiUrl}/leave/findbyrm/${rmId}?search=${search}&page=${page}&pageSize=${pageSize}`);
   }
 
-  getReport(year: number, page?: number, pageSize?: number, search?: string):Observable<any>{
-    return this.http.get(`${this.apiUrl}/leave/all/report?year=${year}&page=${page}&pageSize=${pageSize}&search=${search}`);
+  getReport(
+    year: number,
+    page?: number,
+    pageSize?: number,
+    search?: string,
+    date?: string,
+    fromDate?: string,
+    toDate?: string,
+    dailyRows = false,
+    exportAll = false
+  ): Observable<any> {
+    let params = new HttpParams()
+      .set('year', year.toString())
+      .set('page', (page || 1).toString())
+      .set('pageSize', (pageSize || 10).toString());
+    if (dailyRows) params = params.set('view', 'detail');
+    if (exportAll) params = params.set('exportAll', 'true');
+    if (search) params = params.set('search', search);
+    if (date) params = params.set('date', date);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get(`${this.apiUrl}/leave/all/report`, { params });
   }
 
 

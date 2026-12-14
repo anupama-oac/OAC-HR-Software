@@ -33,7 +33,7 @@
         </thead>
         <tbody>
           @for(log of logs; track $index){
-            <tr [routerLink]="['/login/viewApproval/approvalReport/excellog/openexcel']" [queryParams]="{ name: log.fileName}">
+            <tr [routerLink]="['/login/payments/approvalReport/excellog/openexcel']" [queryParams]="{ name: log.fileName}">
               <td>{{ log.downloadedDate | date: 'dd-MM-yyyy'}}</td>
               <td>{{ log.fileName }}</td>
               <td>{{ log.fromDate }} - {{log.toDate}}</td>

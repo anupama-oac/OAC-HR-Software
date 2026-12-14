@@ -36,6 +36,10 @@ const connectDB = async () => {
       console.log('🔄Leave Service: Missing database tables created.');
     }
 
+    await sequelize.query(
+      'ALTER TABLE "leaveType" ADD COLUMN IF NOT EXISTS "applicableEmployeeIds" INTEGER[];'
+    );
+
   } catch (error) {
     console.error('❌Leave Service: Database connection failed:', error);
     process.exit(1); // Stop the microservice if DB isn't ready

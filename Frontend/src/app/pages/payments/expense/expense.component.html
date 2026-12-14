@@ -11,7 +11,7 @@
           <div>
             <h1 class="header-title">{{ editStatus ? 'Edit Expense Record' : 'Create New Expense' }}</h1>
             <p class="header-subtitle">
-              {{ editStatus ? 'Update expense details, payment method, or attached receipts' : 'Submit a new company expense for review and disbursement' }}
+              {{ editStatus ? 'Update expense details, payment method, or attached receipts' : 'Submit a new expense for review and disbursement' }}
             </p>
           </div>
         </div>
@@ -66,6 +66,19 @@
                 <mat-icon matPrefix class="field-prefix-icon">tag</mat-icon>
               </mat-form-field>
 
+              @if (isHrUser) {
+                <mat-form-field appearance="outline" class="grid-item">
+                  <mat-label>Expense Type</mat-label>
+                  <mat-select formControlName="expenseType" placeholder="Select Expense Type">
+                    <mat-option value="Company Expense">Company Expense</mat-option>
+                    <mat-option value="Personal Expense">Personal Expense</mat-option>
+                  </mat-select>
+                  <mat-icon matPrefix class="field-prefix-icon">category</mat-icon>
+                </mat-form-field>
+              }
+            </div>
+
+            <div class="form-grid payment-details-grid">
               <!-- Currency -->
               <mat-form-field appearance="outline" class="grid-item">
                 <mat-label>Currency</mat-label>
@@ -84,7 +97,7 @@
                 <mat-icon matPrefix class="field-prefix-icon">payments</mat-icon>
                 @if (expenseForm.get('paymentMode')?.value === 'Petty Cash') {
                   <mat-hint [class.hint-danger]="((expenseForm.get('totalAmount')?.value || 0) > pettyCashBalance)">
-                    Available Petty Cash: {{ pettyCashBalance | number:'1.2-2' }}
+                    Employee Available Petty Cash: {{ pettyCashBalance | number:'1.2-2' }}
                   </mat-hint>
                 }
               </mat-form-field>
@@ -109,11 +122,11 @@
               <div class="petty-cash-card" [class.danger]="(expenseForm.get('totalAmount')?.value || 0) > pettyCashBalance">
                 <mat-icon class="banner-icon">{{ (expenseForm.get('totalAmount')?.value || 0) > pettyCashBalance ? 'warning' : 'account_balance_wallet' }}</mat-icon>
                 <div class="banner-text">
-                  <strong>Available Petty Cash Balance: {{ pettyCashBalance | number:'1.2-2' }}</strong>
+                  <strong>Employee Petty Cash Balance: {{ pettyCashBalance | number:'1.2-2' }}</strong>
                   @if ((expenseForm.get('totalAmount')?.value || 0) > pettyCashBalance) {
                     <p class="error-text">Entered amount exceeds your available petty cash balance!</p>
                   } @else {
-                    <p class="info-text">Amount will be deducted from your allocated petty cash upon approval.</p>
+                    <p class="info-text">This amount will be deducted from the employee's allocation when the expense is submitted.</p>
                   }
                 </div>
               </div>

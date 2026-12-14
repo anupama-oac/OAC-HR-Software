@@ -1,50 +1,125 @@
-<div class="reset-password-container">
-  <mat-toolbar class="bg-blue-900">
-    <p style="color:rgb(11, 70, 118)">Update Leave Count for {{data.name}}</p>
-    <mat-icon (click)="onCancelClick()" style="margin-left: auto;">close</mat-icon>
-  </mat-toolbar>
+<section class="leave-count-dialog">
+  <header class="dialog-header">
+    <div>
+      <span class="dialog-eyebrow">EMPLOYEE LEAVE BALANCE</span>
+      <h2>Update leave allocation</h2>
+      <p>{{ data.name }} <span class="year-badge">{{ currentYear }}</span></p>
+    </div>
+    <button type="button" class="close-button" aria-label="Close dialog" (click)="onCancelClick()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
 
   <form [formGroup]="mainForm" (ngSubmit)="onSubmit()">
-    <mat-card style="width: 100%;">
-      <table>
-        <thead>
-          <tr>
-            <th  style="width: 10%;">Type</th>
-            <th style="width: 5%;">Allotted</th>
+    <div class="dialog-content">
+      <div class="help-panel">
+        <mat-icon>info_outline</mat-icon>
+        <p>Add or reduce leave days for each type. You can’t reduce below the employee’s current balance or adjust the same leave type both ways. Use 0.5 for a half day.</p>
+      </div>
 
-            <th style="width: 5%;">Taken</th>
-            <th style="width: 5%;">Balance</th>
-            <th class="add-column" style="width: 2.5%;">Add</th>
-            <!-- <th style="width: 5%;"></th> -->
-          </tr>
-        </thead>
-        <tbody formArrayName="forms">
-          @for (row of newData().controls; let i = $index; track $index) {
-            <tr [formGroupName]="i">
-              <td style="width: 10%;"><input formControlName="typeName"/></td>
-              <td style="width: 5%;"><input formControlName="noOfDays" readonly/></td>
-              <td style="width: 5%;"><input formControlName="takenLeaves" readonly/></td>
-              <td style="width: 5%;"><input formControlName="leaveBalance" readonly/></td>
-              <!-- <td style="width: 5%;">
-                <button type="button" (click)="removeData(i)" class="remove">
-                  <mat-icon>remove_circle_outline</mat-icon>
-                </button>
-              </td> -->
-              @if (row.get('typeName')?.value !== 'LOP') {
-                <td class="add-column" style="width: 2.5%;"> <!-- Input field for addDays -->
-                  <input formControlName="addDays" (input)="updateAllotted(i)" />
-                </td>
-              } @else {
-                <td class="add-column" style="width: 2.5%;"> <!-- Input field for addDays -->
-                  NA
-                </td>
+      @if (isLoading) {
+        <div class="message-panel" role="status">Loading leave balances…</div>
+      }
+
+      @if (loadError) {
+        <div class="message-panel error-panel" role="alert">{{ loadError }}</div>
+      }
+
+      @if (!isLoading && !newData().length && !loadError) {
+        <div class="message-panel">No leave types are available for this employee.</div>
+      }
+
+      @if (newData().length) {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Leave type</th>
+                <th scope="col">Allocated</th>
+                <th scope="col">Taken</th>
+                <th scope="col">Balance</th>
+                <th scope="col">Add days</th>
+                <th scope="col">Reduce days</th>
+              </tr>
+            </thead>
+            <tbody formArrayName="forms">
+              @for (row of newData().controls; let i = $index; track i) {
+                <tr [formGroupName]="i" [class.lop-row]="row.get('typeName')?.value === 'LOP'">
+                  <td class="leave-type-cell">
+                    <span class="leave-type-name">{{ row.get('typeName')?.value }}</span>
+                    @if (row.get('typeName')?.value !== 'LOP') {
+                      <span class="leave-type-caption">Annual allocation</span>
+                    }
+                  </td>
+
+                  @if (row.get('typeName')?.value !== 'LOP') {
+                    <td><span class="balance-value">{{ row.get('noOfDays')?.value | number:'1.0-2' }}</span></td>
+                    <td><span class="balance-value muted">{{ row.get('takenLeaves')?.value | number:'1.0-2' }}</span></td>
+                    <td>
+                      <span
+                        class="balance-value balance-highlight"
+                        [class.balance-warning]="row.get('leaveBalance')?.value < 0">
+                        {{ row.get('leaveBalance')?.value | number:'1.0-2' }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="add-days-field">
+                        <input
+                          type="number"
+                          formControlName="addDays"
+                          min="0"
+                          step="0.5"
+                          inputmode="decimal"
+                          placeholder="0"
+                          [attr.aria-label]="'Days to add for ' + row.get('typeName')?.value"
+                          (input)="updateAllotted(i)">
+                        <span>days</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="add-days-field reduce-days-field" [class.invalid]="isReductionExcessive(row)">
+                        <input
+                          type="number"
+                          formControlName="reduceDays"
+                          min="0"
+                          [max]="maxReducibleDays(row)"
+                          step="0.5"
+                          inputmode="decimal"
+                          placeholder="0"
+                          [attr.aria-label]="'Days to reduce for ' + row.get('typeName')?.value"
+                          (input)="updateAllotted(i)">
+                        <span>days</span>
+                      </div>
+                      @if (isReductionExcessive(row)) {
+                        <span class="field-error">Max {{ maxReducibleDays(row) }} days</span>
+                      } @else if (hasConflictingAdjustment(row)) {
+                        <span class="field-error">Choose add or reduce</span>
+                      }
+                    </td>
+                  } @else {
+                    <td><span class="not-applicable">—</span></td>
+                    <td><span class="not-applicable">—</span></td>
+                    <td><span class="not-applicable">—</span></td>
+                    <td><span class="not-applicable">—</span></td>
+                    <td><span class="not-applicable">Not applicable</span></td>
+                  }
+                </tr>
               }
-            </tr>
-          }
-        </tbody>
-      </table>
-      <!-- <button type="button" (click)="addNew()" class="add">Add Row</button> -->
-      <button type="submit" class="submit">Submit</button>
-    </mat-card>
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <footer class="dialog-actions">
+      <button type="button" class="cancel-button" (click)="onCancelClick()">Cancel</button>
+      <button
+        type="submit"
+        class="save-button"
+        [disabled]="isSaving || isLoading || !hasChanges || mainForm.invalid || hasInvalidReductions || hasConflictingAdjustments">
+        <mat-icon>{{ isSaving ? 'hourglass_top' : 'save' }}</mat-icon>
+        <span>{{ isSaving ? 'Saving…' : 'Save changes' }}</span>
+      </button>
+    </footer>
   </form>
-</div>
+</section>

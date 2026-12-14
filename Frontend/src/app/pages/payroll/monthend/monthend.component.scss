@@ -34,7 +34,7 @@
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      font-size: 0.8125rem;
+      font-size: 0.75rem;
       color: #64748b;
       margin-bottom: 0.5rem;
 
@@ -106,14 +106,14 @@
       gap: 0.5rem;
       padding: 0.5rem 1rem;
       border-radius: 12px;
-      font-size: 0.8125rem;
+      font-size: 0.6875rem;
       font-weight: 600;
       letter-spacing: 0.01em;
 
       mat-icon {
-        font-size: 1.125rem;
-        width: 1.125rem;
-        height: 1.125rem;
+        font-size: 0.9rem;
+        width: 0.9rem;
+        height: 0.9rem;
       }
 
       &.status-locked {
@@ -426,16 +426,15 @@
   border: 1px solid #e2e8f0;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   overflow: hidden;
-  margin-bottom: 2rem;
+  margin-bottom: 0.75rem;
 
   .table-scroll-container {
-    overflow-x: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
     max-height: 680px;
     position: relative;
 
-    // Sleek scrollbar
     &::-webkit-scrollbar {
-      height: 8px;
       width: 8px;
     }
     &::-webkit-scrollbar-track {
@@ -453,10 +452,35 @@
 
 .salary-grid-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   text-align: left;
+
+  .column-employee {
+    width: 13%;
+  }
+
+  .column-rate {
+    width: 5%;
+  }
+
+  .column-earning {
+    width: 6%;
+
+    &.column-earning-january {
+      width: 4%;
+    }
+  }
+
+  .column-deduction {
+    width: 4.5%;
+  }
+
+  .column-net {
+    width: 7%;
+  }
 
   thead {
     position: sticky;
@@ -467,10 +491,10 @@
   // Tier 1 Group Row
   .header-group-row {
     th {
-      padding: 0.65rem 0.75rem;
-      font-size: 0.75rem;
+      padding: 0.45rem 0.25rem;
+      font-size: 0.6875rem;
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.02em;
       text-transform: uppercase;
       border-bottom: 1px solid #cbd5e1;
       border-right: 1px solid #e2e8f0;
@@ -524,19 +548,19 @@
       background: #eff6ff;
       color: #1e40af;
       border-bottom-color: #bfdbfe;
-      min-width: 130px;
+      min-width: 0;
     }
   }
 
   // Tier 2 Columns Row
   .header-columns-row {
     th {
-      padding: 0.5rem 0.6rem;
-      font-size: 0.6875rem;
+      padding: 0.4rem 0.1rem;
+      font-size: 0.625rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      text-align: right;
+      letter-spacing: 0.02em;
+      text-align: center;
       border-bottom: 2px solid #cbd5e1;
       border-right: 1px solid #f1f5f9;
       white-space: nowrap;
@@ -565,8 +589,9 @@
     z-index: 6;
     background: #ffffff;
     border-right: 2px solid #e2e8f0;
-    min-width: 240px;
-    max-width: 260px;
+    width: 13%;
+    min-width: 0;
+    max-width: none;
   }
 
   .col-employee {
@@ -575,7 +600,8 @@
   }
 
   .col-rate {
-    min-width: 90px;
+    width: 5%;
+    min-width: 0;
     text-align: right !important;
     background: #f8fafc;
   }
@@ -601,7 +627,7 @@
     }
 
     td {
-      padding: 0.35rem 0.45rem;
+      padding: 0.2rem 0.2rem;
       border-bottom: 1px solid #e2e8f0;
       border-right: 1px solid #f1f5f9;
       vertical-align: middle;
@@ -616,8 +642,8 @@
       gap: 0.75rem;
 
       .employee-avatar {
-        width: 34px;
-        height: 34px;
+        width: 28px;
+        height: 28px;
         border-radius: 10px;
         background: linear-gradient(135deg, #3b82f6, #1d4ed8);
         color: #ffffff;
@@ -675,7 +701,7 @@
             font-size: 0.6875rem;
             color: #64748b;
             padding: 0;
-            width: 80px;
+            width: 60px;
 
             &:focus {
               background: #ffffff;
@@ -691,11 +717,11 @@
   // Grid Input Styling
   .grid-input {
     width: 100%;
-    min-width: 65px;
-    height: 32px;
-    padding: 0 0.45rem;
+    min-width: 0;
+    height: 27px;
+    padding: 0 0.2rem;
     box-sizing: border-box;
-    font-size: 0.8125rem;
+    font-size: 0.6875rem;
     font-weight: 500;
     border: 1px solid transparent;
     border-radius: 6px;
@@ -729,8 +755,8 @@
     }
 
     &.compact-input {
-      min-width: 45px;
-      padding: 0 0.25rem;
+      min-width: 0;
+      padding: 0 0.1rem;
     }
   }
 
@@ -756,7 +782,7 @@
       align-items: flex-end;
 
       .lop-input {
-        min-width: 55px;
+        min-width: 0;
       }
 
       .lop-deduction-hint {
@@ -776,10 +802,10 @@
 
     .net-pay-pill {
       display: inline-block;
-      font-size: 0.875rem;
+      font-size: 0.75rem;
       font-weight: 700;
       color: #1d4ed8;
-      padding: 0.35rem 0.65rem;
+      padding: 0.25rem 0.3rem;
       background: #eff6ff;
       border: 1px solid #bfdbfe;
       border-radius: 8px;
@@ -804,7 +830,7 @@
       box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.1);
 
       td {
-        padding: 0.75rem 0.6rem;
+        padding: 0.45rem 0.25rem;
         border-top: 2px solid #334155;
         border-right: 1px solid #1e293b;
         white-space: nowrap;
@@ -821,8 +847,8 @@
           align-items: center;
           gap: 0.5rem;
           color: #93c5fd;
-          font-size: 0.75rem;
-          letter-spacing: 0.05em;
+          font-size: 0.625rem;
+          letter-spacing: 0.02em;
 
           mat-icon {
             font-size: 1.125rem;
@@ -847,9 +873,9 @@
           display: inline-block;
           background: #2563eb;
           color: #ffffff;
-          padding: 0.4rem 0.75rem;
+          padding: 0.3rem 0.35rem;
           border-radius: 8px;
-          font-size: 0.9375rem;
+          font-size: 0.75rem;
           font-weight: 800;
           letter-spacing: 0.02em;
           box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);

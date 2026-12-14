@@ -312,7 +312,7 @@ export class ViewApprovalComponent {
         this.verifiedSub = this.invoiceService.updatePIStatus(data).subscribe(() => {
           this.getInvoices()
           this.snackBar.open(`Invoice ${piNo} updated to ${status}...`,"" ,{duration:3000})
-          this.router.navigateByUrl('login/viewApproval/view')
+          this.router.navigateByUrl('login/payments/view')
         });
       }
     })
