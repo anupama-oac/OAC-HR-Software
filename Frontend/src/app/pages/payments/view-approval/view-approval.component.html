@@ -31,7 +31,7 @@
             </thead>
             <tbody>
               @for(invoice of invoices;let i=$index; track $index){
-                <tr [routerLink]="['/login/viewApproval/viewinvoices/', invoice.id]">
+                <tr [routerLink]="['/login/payments/viewinvoices/', invoice.id]">
                   <td [attr.data-label]="'InvoiceNo'">{{invoice.piNo || '-'}}</td>
                   <td [attr.data-label]="'InvoiceNo'">{{ invoice.customers?.companyName ?? 'To Stock' }}</td>
                   <td [attr.data-label]="'SP'">{{invoice.salesPerson?.name || '-'}}</td>
@@ -43,7 +43,7 @@
                   <td (click)="$event.stopPropagation()">
                     <div class="action-icons">
                       @if(data.admin || invoice.editButtonStatus){
-                        <button class="update-button" [routerLink]="['/login/viewApproval/updatePI', invoice.id]">Update
+                        <button class="update-button" [routerLink]="['/login/payments/updatePI', invoice.id]">Update
                         </button>
                         <button class="delete-button" (click)="deleteFunction(invoice.id)">Delete
                         </button>

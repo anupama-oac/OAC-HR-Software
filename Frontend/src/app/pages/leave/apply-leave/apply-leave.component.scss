@@ -1,10 +1,12 @@
 .apply-leave-container {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 24px 20px 48px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 16px 16px 32px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
+  box-sizing: border-box;
 }
 
 // -------------------------------------------------------------
@@ -99,14 +101,14 @@
   .balance-cards-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
+    gap: 12px;
   }
 
   .balance-card {
     background: #ffffff;
     border: 1.5px solid #e2e8f0;
     border-radius: 14px;
-    padding: 16px;
+    padding: 12px;
     cursor: pointer;
     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
@@ -252,13 +254,13 @@
   overflow: hidden;
 
   .form-card-content {
-    padding: 28px 32px;
+    padding: 20px 24px;
   }
 }
 
 .form-block {
-  padding-bottom: 24px;
-  margin-bottom: 24px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
   border-bottom: 1px solid #f1f5f9;
 
   &:last-of-type {
@@ -270,11 +272,11 @@
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    margin-bottom: 18px;
+    margin-bottom: 12px;
 
     .block-step {
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       border-radius: 8px;
       background: #0f172a;
       color: #ffffff;
@@ -290,7 +292,7 @@
     .block-info {
       .block-title {
         margin: 0;
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 700;
         color: #0f172a;
       }
@@ -306,7 +308,7 @@
 .form-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  gap: 12px;
 
   @media (max-width: 680px) {
     grid-template-columns: 1fr;
@@ -386,12 +388,6 @@
   flex-wrap: wrap;
   gap: 12px;
 
-  .block-header-left {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
   .session-actions {
     display: flex;
     align-items: center;
@@ -446,18 +442,18 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 36px 20px;
+  padding: 20px 16px;
   background: #f8fafc;
   border: 1.5px dashed #cbd5e1;
   border-radius: 14px;
   margin-top: 10px;
 
   .placeholder-icon {
-    font-size: 38px;
-    width: 38px;
-    height: 38px;
+    font-size: 30px;
+    width: 30px;
+    height: 30px;
     color: #94a3b8;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
   }
 
   .placeholder-title {
@@ -532,6 +528,18 @@
         width: 12px;
         height: 12px;
       }
+    }
+
+    .excluded-day-badge {
+      display: inline-flex;
+      align-items: center;
+      background: #e2e8f0;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
     }
   }
 

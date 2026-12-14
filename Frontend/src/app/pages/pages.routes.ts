@@ -86,6 +86,10 @@ export const routes: Routes = [
       //   canActivate: [AuthGuard], data: { breadcrumb: 'View Excel' },
       // },
       {
+        path: 'payments',
+        loadChildren: () => import('./payments/payment.routes').then(c => c.routes),canActivate: [AuthGuard]
+      },
+      {
         path: 'viewApproval',
         loadChildren: () => import('./payments/payment.routes').then(c => c.routes),canActivate: [AuthGuard]
       },

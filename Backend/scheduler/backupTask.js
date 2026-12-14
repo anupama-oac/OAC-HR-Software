@@ -1,129 +1,151 @@
 const cron = require('node-cron');
-const shell = require('shelljs');
-const path = require('path');
-const fs = require('fs');
-const dotenv = require('dotenv');
+const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 
-// Configuration
-const BACKUP_DIR = path.join(__dirname, '..', 'backups');
-const RETENTION_DAYS = 7;
-
-// Services configuration
-const services = [
-    { name: 'auth-service', envPath: path.join(__dirname, '..', 'auth-service', '.env') },
-    { name: 'invoice-service', envPath: path.join(__dirname, '..', 'invoice-service', '.env') },
-    { name: 'file-service', envPath: path.join(__dirname, '..', 'file-service', '.env') }
+const BACKUP_DIR = path.resolve(process.env.BACKUP_DIR || path.join(__dirname, '..', 'backups'));
+const BACKUP_TIMEZONE = process.env.BACKUP_TIMEZONE || 'Asia/Kolkata';
+const RETENTION_MONTHS = Math.max(1, Number.parseInt(process.env.BACKUP_RETENTION_MONTHS || '12', 10));
+const SERVICES = [
+  { name: 'auth-service', database: process.env.AUTH_DB_NAME || 'oac_auth_db' },
+  { name: 'leave-service', database: process.env.LEAVE_DB_NAME || 'oac_leave_db' },
+  { name: 'expense-service', database: process.env.EXPENSE_DB_NAME || 'oac_expense_db' },
+  { name: 'payroll-service', database: process.env.PAYROLL_DB_NAME || 'oac_payroll_db' }
 ];
 
-// Ensure backup directory exists
-if (!fs.existsSync(BACKUP_DIR)) {
-    try {
-        fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    } catch (err) {
-        console.error('Failed to create backup directory:', err);
-    }
+let backupInProgress = false;
+
+function currentMonth(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: BACKUP_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit'
+  }).formatToParts(date);
+  const year = parts.find(part => part.type === 'year').value;
+  const month = parts.find(part => part.type === 'month').value;
+  return `${year}-${month}`;
 }
 
-const performBackup = async () => {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const todayBackupDir = path.join(BACKUP_DIR, timestamp);
-    
-    if (!fs.existsSync(todayBackupDir)) {
-        try {
-            fs.mkdirSync(todayBackupDir, { recursive: true });
-        } catch (err) {
-            console.error('Failed to create daily backup directory:', err);
-            return;
-        }
-    }
-
-    console.log(`[${new Date().toISOString()}] Starting daily backup...`);
-
-    for (const service of services) {
-        try {
-            if (!fs.existsSync(service.envPath)) {
-                console.warn(`Skipping ${service.name}: .env file not found at ${service.envPath}`);
-                continue;
-            }
-
-            // Parse .env file manually to avoid polluting process.env
-            const envConfig = dotenv.parse(fs.readFileSync(service.envPath));
-            const { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME } = envConfig;
-
-            if (!DB_NAME) {
-                console.warn(`Skipping ${service.name}: DB_NAME not found in .env`);
-                continue;
-            }
-
-            const fileName = `${service.name}_${DB_NAME}.sql`;
-            const filePath = path.join(todayBackupDir, fileName);
-
-            // Construct pg_dump command
-            // Using Plain SQL format for readability unless binary is preferred. 
-            // Let's use Plain SQL (-F p) so it's human readable, or Custom (-F c) for restore reliability.
-            // I'll use -F p (plain) as it's often expected for simple "backups". 
-            // Actually, let's use -F c (custom) because it compresses and handles blobs better.
-            // But wait, if they want to just open it, SQL is better.
-            // Given "automatic backup", usually implies restoration capability.
-            // I will use -F p (plain text SQL) as it is most versatile for small-medium DBs.
-            const command = `pg_dump -h ${DB_HOST || 'localhost'} -p ${DB_PORT || 5432} -U ${DB_USER} -d ${DB_NAME} -F p -f "${filePath}"`;
-
-            console.log(`Backing up ${service.name} (DB: ${DB_NAME})...`);
-            
-            // Execute command synchronously
-            // Pass PGPASSWORD in env to avoid password prompt
-            const result = shell.exec(command, { 
-                env: { ...process.env, PGPASSWORD: DB_PASSWORD },
-                silent: true 
-            });
-
-            if (result.code !== 0) {
-                console.error(`Error backing up ${service.name}: ${result.stderr}`);
-            } else {
-                console.log(`Successfully backed up ${service.name} to ${fileName}`);
-            }
-
-        } catch (error) {
-            console.error(`Unexpected error for ${service.name}:`, error);
-        }
-    }
-
-    // Cleanup old backups
-    cleanOldBackups();
-};
-
-const cleanOldBackups = () => {
-    try {
-        const files = fs.readdirSync(BACKUP_DIR);
-        const now = new Date().getTime();
-        const retentionMs = RETENTION_DAYS * 24 * 60 * 60 * 1000;
-
-        files.forEach(file => {
-            const filePath = path.join(BACKUP_DIR, file);
-            // We expect directories or files. If directories (timestamped), check their creation time.
-            const stats = fs.statSync(filePath);
-            
-            // If it's a directory (which we create per backup run)
-            if (stats.isDirectory()) {
-                // Check if older than retention period
-                if (now - stats.birthtime.getTime() > retentionMs) {
-                    console.log(`Removing old backup directory: ${file}`);
-                    shell.rm('-rf', filePath);
-                }
-            }
-        });
-    } catch (error) {
-        console.error('Error cleaning old backups:', error);
-    }
-};
-
-const initScheduler = () => {
-    console.log('Initializing Daily Backup Scheduler (Runs at 00:00 daily)');
-    
-    // Schedule task to run at 00:00 every day
-    cron.schedule('0 0 * * *', () => {
-        performBackup();
+function dumpDatabase(database, destination) {
+  return new Promise((resolve, reject) => {
+    const args = [
+      '--host', process.env.DB_HOST || 'localhost',
+      '--port', process.env.DB_PORT || '5432',
+      '--username', process.env.DB_USER || '',
+      '--dbname', database,
+      '--format', 'custom',
+      '--compress', '6',
+      '--no-password',
+      '--file', destination
+    ];
+    const child = spawn('pg_dump', args, {
+      env: { ...process.env, PGPASSWORD: process.env.DB_PASSWORD || '' },
+      stdio: ['ignore', 'ignore', 'pipe']
     });
-};
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', code => {
+      if (code === 0) resolve();
+      else reject(new Error(`pg_dump failed for ${database} (exit ${code}): ${stderr.trim()}`));
+    });
+  });
+}
+
+function getFileIntegrity(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+    stream.on('data', chunk => hash.update(chunk));
+    stream.on('error', reject);
+    stream.on('end', () => resolve({
+      sizeBytes: fs.statSync(filePath).size,
+      sha256: hash.digest('hex')
+    }));
+  });
+}
+
+async function performBackup() {
+  if (backupInProgress) {
+    console.warn('Monthly backup skipped because another backup is still running.');
+    return false;
+  }
+
+  backupInProgress = true;
+  const month = currentMonth();
+  const finalDir = path.join(BACKUP_DIR, month);
+  const stagingDir = path.join(BACKUP_DIR, `.${month}.${process.pid}.${Date.now()}.partial`);
+
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    if (fs.existsSync(finalDir)) {
+      console.warn(`Backup for ${month} already exists; leaving it unchanged.`);
+      return false;
+    }
+    fs.mkdirSync(stagingDir, { recursive: false });
+    console.log(`[${new Date().toISOString()}] Starting monthly database backup for ${month}.`);
+
+    const manifest = {
+      application: 'AeroHR',
+      backupMonth: month,
+      createdAt: new Date().toISOString(),
+      format: 'PostgreSQL custom archive (pg_dump -Fc)',
+      databases: []
+    };
+
+    for (const service of SERVICES) {
+      const fileName = `${service.name}_${service.database}.dump`;
+      const filePath = path.join(stagingDir, fileName);
+      console.log(`Backing up ${service.name} (${service.database}).`);
+      await dumpDatabase(service.database, filePath);
+      const integrity = await getFileIntegrity(filePath);
+      manifest.databases.push({
+        service: service.name,
+        database: service.database,
+        file: fileName,
+        ...integrity
+      });
+    }
+
+    fs.writeFileSync(path.join(stagingDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx' });
+    fs.renameSync(stagingDir, finalDir);
+    try {
+      pruneOldBackups(month);
+    } catch (cleanupError) {
+      console.error('Backup completed, but expired backup cleanup failed:', cleanupError);
+    }
+    console.log(`Monthly backup completed: ${finalDir}`);
+    return true;
+  } catch (error) {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+    console.error(`Monthly backup failed for ${month}:`, error);
+    throw error;
+  } finally {
+    backupInProgress = false;
+  }
+}
+
+function pruneOldBackups(current) {
+  const cutoff = new Date(`${current}-01T00:00:00Z`);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - RETENTION_MONTHS + 1);
+  const cutoffMonth = `${cutoff.getUTCFullYear()}-${String(cutoff.getUTCMonth() + 1).padStart(2, '0')}`;
+
+  for (const entry of fs.readdirSync(BACKUP_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^\d{4}-\d{2}$/.test(entry.name) || entry.name >= cutoffMonth) continue;
+    fs.rmSync(path.join(BACKUP_DIR, entry.name), { recursive: true, force: true });
+    console.log(`Removed expired monthly backup ${entry.name}.`);
+  }
+}
+
+function initScheduler() {
+  const expression = process.env.BACKUP_CRON || '0 2 1 * *';
+  if (!cron.validate(expression)) throw new Error(`Invalid BACKUP_CRON expression: ${expression}`);
+  console.log(`Monthly backup scheduler enabled (${expression}, ${BACKUP_TIMEZONE}); retaining ${RETENTION_MONTHS} months.`);
+  return cron.schedule(expression, () => {
+    performBackup().catch(() => {});
+  }, { timezone: BACKUP_TIMEZONE });
+}
 
 module.exports = { initScheduler, performBackup };

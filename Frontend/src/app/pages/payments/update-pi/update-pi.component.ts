@@ -321,7 +321,7 @@ export class UpdatePIComponent {
                   if (piNo) {
                       this.snackBar.open(`Proforma Invoice ${piNo} Updated successfully...`, "", { duration: 3000 });
                       this.submitted = false;
-                      this.router.navigateByUrl('login/viewApproval/view');
+                      this.router.navigateByUrl('login/payments/view');
                   } else {
                       this.snackBar.open('Failed to update the invoice. Please try again.', "", { duration: 3000 });
                       this.submitted = false;

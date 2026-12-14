@@ -122,7 +122,9 @@ export class PagesComponent implements OnInit, OnDestroy {
   private userService = inject(UsersService);
   getUserById(id: number){
     this.userSub = this.userService.getUserById(id).subscribe(res=>{
-      if(res.userPosition?.designation?.designationName === 'HR & Admin Assistant') this.admin = true;
+      console.log(res);
+      
+      if(res.userPosition?.designation?.designationName === 'HR & ADMINISTRATION MANAGER') this.admin = true;
     })
   } 
 

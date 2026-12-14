@@ -122,8 +122,37 @@ export class AdvanceSalaryComponent implements OnInit, OnDestroy {
     if (token) {
       try {
         const user = JSON.parse(token);
-        this.loggedInUserId = user.id;
-        this.getRoleById(user.role, user.id);
+        const userId = Number(user?.id);
+        if (!Number.isInteger(userId) || userId <= 0) {
+          console.error('Cannot load advance salary: the current session has no valid user ID.');
+          return;
+        }
+
+        this.loggedInUserId = userId;
+        const roleName = String(user?.roleName || user?.designationName || user?.role?.roleName || '')
+          .trim()
+          .toLowerCase();
+        const adminRoleNames = [
+          'super administrator',
+          'super admin',
+          'administrator',
+          'hr administrator',
+          'hr admin',
+          'hr & administration manager'
+        ];
+        if (user?.isSuperAdmin === true || adminRoleNames.includes(roleName)) {
+          this.admin = true;
+          this.loadUsersAndData();
+          return;
+        }
+
+        const roleValue = user?.roleId ?? (typeof user?.role === 'object' ? user.role?.id : user?.role);
+        const roleId = Number(roleValue);
+        if (Number.isInteger(roleId) && roleId > 0) {
+          this.getRoleById(roleId, userId);
+        } else {
+          this.checkFinanceManagerOrUser(userId);
+        }
       } catch (e) {
         console.error('Failed to parse auth token', e);
       }
@@ -131,6 +160,11 @@ export class AdvanceSalaryComponent implements OnInit, OnDestroy {
   }
 
   getRoleById(roleId: number, userId: number) {
+    if (!Number.isInteger(roleId) || roleId <= 0) {
+      this.checkFinanceManagerOrUser(userId);
+      return;
+    }
+
     this.roleSub = this.roleService.getRoleById(roleId).subscribe({
       next: (role) => {
         const rLower = (role.roleName || '').toLowerCase().trim();

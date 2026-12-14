@@ -1,5 +1,6 @@
 export interface LeaveType{
   id: number,
-  leaveTypeName: string
+  leaveTypeName: string,
+  applicableEmployeeIds?: number[] | null
 }
 

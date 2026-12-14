@@ -18,6 +18,8 @@ import { DeleteDialogueComponent } from '../../../theme/components/delete-dialog
 import { AddLeaveTypeDialogueComponent } from './add-leave-type-dialogue/add-leave-type-dialogue.component';
 import { NewLeaveService } from '@services/new-leave.service';
 import { LeaveType } from '../../../common/interfaces/leaves/leaveType';
+import { UsersService } from '@services/users.service';
+import { User } from '../../../common/interfaces/users/user';
 
 @Component({
   selector: 'app-leave-types',
@@ -42,6 +44,7 @@ export class LeaveTypesComponent implements OnInit, OnDestroy {
   private readonly leaveService = inject(NewLeaveService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
+  private readonly usersService = inject(UsersService);
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
 
@@ -55,16 +58,48 @@ export class LeaveTypesComponent implements OnInit, OnDestroy {
 
   private dataSub?: Subscription;
   private actionSub?: Subscription;
+  private employeeSub?: Subscription;
+  public employeeNames = new Map<number, string>();
+  public isLoadingEmployeeNames: boolean = true;
 
-  public readonly coreLeaveTypes: string[] = ['Casual Leave', 'Sick Leave', 'Comp Off', 'LOP', 'Maternity Leave'];
+  public readonly coreLeaveTypes: string[] = ['Casual Leave', 'Sick Leave', 'Comp Off', 'LOP'];
 
   ngOnInit(): void {
     this.getLeaveTypes();
+    this.loadEmployeeNames();
   }
 
   ngOnDestroy(): void {
     this.dataSub?.unsubscribe();
     this.actionSub?.unsubscribe();
+    this.employeeSub?.unsubscribe();
+  }
+
+  private loadEmployeeNames(): void {
+    this.employeeSub = this.usersService.getUser('', 1, 1000).subscribe({
+      next: (response: any) => {
+        const employees: User[] = Array.isArray(response)
+          ? response
+          : (Array.isArray(response?.items) ? response.items : []);
+        this.employeeNames = new Map(
+          employees
+            .filter(employee => employee && Number.isSafeInteger(Number(employee.id)))
+            .map(employee => [Number(employee.id), employee.name || `Employee #${employee.id}`])
+        );
+        this.isLoadingEmployeeNames = false;
+      },
+      error: (error) => {
+        console.error('Failed to load employee names for leave type eligibility:', error);
+        this.isLoadingEmployeeNames = false;
+        this.snackBar.open('Employee names could not be loaded. Employee IDs are shown instead.', 'Close', { duration: 4000 });
+      }
+    });
+  }
+
+  public getApplicableEmployeeNames(leaveType: LeaveType): string[] {
+    return (leaveType.applicableEmployeeIds || []).map(id =>
+      this.employeeNames.get(Number(id)) || `Employee #${id}`
+    );
   }
 
   public getLeaveTypes(): void {

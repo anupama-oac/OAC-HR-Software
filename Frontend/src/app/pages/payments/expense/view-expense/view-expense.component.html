@@ -17,6 +17,26 @@
         </div>
 
         <div class="toolbar-actions">
+          @if (isHrUser) {
+            <div class="hr-expense-filter" role="group" aria-label="Filter expenses">
+              <button
+                type="button"
+                [class.active]="!showOnlyHrCreatedExpenses"
+                [attr.aria-pressed]="!showOnlyHrCreatedExpenses"
+                (click)="setHrCreatedFilter(false)">
+                Show All
+              </button>
+              <button
+                type="button"
+                [class.active]="showOnlyHrCreatedExpenses"
+                [attr.aria-pressed]="showOnlyHrCreatedExpenses"
+                title="Show only expenses created by your HR account"
+                (click)="setHrCreatedFilter(true)">
+                Added by Me
+              </button>
+            </div>
+          }
+
           <div class="search-box">
             <mat-icon class="search-icon">search</mat-icon>
             <input
@@ -33,7 +53,7 @@
             }
           </div>
 
-          <a mat-raised-button class="new-expense-btn" [routerLink]="['/login/viewApproval/expenses']">
+          <a mat-raised-button class="new-expense-btn" [routerLink]="['/login/payments/expenses']">
             <mat-icon>add</mat-icon>
             <span>New Expense</span>
           </a>
@@ -57,7 +77,7 @@
           </thead>
           <tbody>
             @for(invoice of expenses; let i=$index; track $index){
-              <tr [routerLink]="['/login/viewApproval/openexpenses', invoice.id]" class="clickable-row">
+              <tr [routerLink]="['/login/payments/openexpenses', invoice.id]" class="clickable-row">
                 <!-- Entry No -->
                 <td class="td-entry" [attr.data-label]="'Entry No'">
                   <span class="entry-no-badge">
@@ -127,7 +147,7 @@
                 <td class="td-actions" (click)="$event.stopPropagation()">
                   <div class="action-buttons">
                     @if(invoice.editButtonStatus){
-                      <a class="btn-action btn-edit" [routerLink]="['/login/viewApproval/expenses', invoice.id]" title="Edit Expense">
+                      <a class="btn-action btn-edit" [routerLink]="['/login/payments/expenses', invoice.id]" title="Edit Expense">
                         <mat-icon>edit</mat-icon>
                         <span>Edit</span>
                       </a>

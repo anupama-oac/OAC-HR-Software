@@ -1,0 +1,108 @@
+<header class="report-header" [style.--report-accent]="data.accent">
+  <div>
+    <span class="report-eyebrow">LEAVE BALANCE REPORT</span>
+    <h2>{{ data.leaveType }} - {{ data.year }}</h2>
+  </div>
+  <button mat-icon-button type="button" aria-label="Close detailed report" (click)="close()">
+    <mat-icon>close</mat-icon>
+  </button>
+</header>
+
+<div mat-dialog-content class="report-content">
+  <div class="report-table-scroll">
+    <table class="employee-report-table">
+      <thead>
+        <tr>
+          <th>Emp No</th>
+          <th>Employee Name</th>
+          <th>Email</th>
+          <th>Allotted<br>Days</th>
+          <th>Availed<br>Days</th>
+          <th>Balance<br>Days</th>
+          @if (data.leaveType === 'Comp Off') {
+            <th>Allotted Holidays</th>
+          }
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{{ data.employee.empNo || '-' }}</td>
+          <td class="employee-name">{{ data.employee.name || '-' }}</td>
+          <td>{{ data.employee.email || '-' }}</td>
+          <td><span class="number-badge allotted">{{ data.summary.noOfDays || 0 }}</span></td>
+          <td><span class="number-badge availed">{{ data.summary.takenLeaves || 0 }}</span></td>
+          <td><span class="number-badge balance">{{ data.summary.leaveBalance || 0 }}</span></td>
+          @if (data.leaveType === 'Comp Off') {
+            <td>
+              <div class="holiday-list">
+                @for (holiday of data.holidays; track holiday.id) {
+                  <span class="holiday-chip">
+                    {{ holiday.name }}
+                    <small>{{ holiday.date | date:'dd/MM' }}</small>
+                  </span>
+                } @empty {
+                  <span class="no-holidays">No holidays listed</span>
+                }
+              </div>
+            </td>
+          }
+          <td>
+            <button
+              mat-icon-button
+              type="button"
+              class="details-button"
+              [style.color]="data.accent"
+              [attr.aria-expanded]="detailsExpanded"
+              [attr.aria-label]="detailsExpanded ? 'Hide leave activity' : 'Show leave activity'"
+              (click)="toggleDetails()"
+            >
+              <mat-icon>{{ detailsExpanded ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  @if (detailsExpanded) {
+    <section class="monthly-report">
+      <h3>Leave activity for {{ data.employee.name }} - {{ data.year }}</h3>
+      @if (!hasLeaveRequests()) {
+        <div class="no-activity">No leave requests for {{ data.year }}</div>
+      }
+      @for (month of data.monthlyRequests; track month.monthIndex) {
+        @if (month.requests.length) {
+          <article class="month-block">
+            <div class="month-heading">
+              <h4>{{ month.monthName }}</h4>
+              <span>{{ month.requests.length }} {{ month.requests.length === 1 ? 'request' : 'requests' }}</span>
+            </div>
+
+            @for (leave of month.requests; track leave.id || $index) {
+              <div class="leave-request">
+                <div class="request-main">
+                  <strong>{{ leave.startDate }} - {{ leave.endDate }}</strong>
+                  <span>{{ leave.duration || 0 }} days</span>
+                </div>
+                <div class="request-meta">
+                  <span>Submitted {{ leave.submittedAt | date:'mediumDate' }}</span>
+                  <span class="status-badge" [class]="getStatusClass(leave.status)">
+                    {{ leave.status || 'Unknown' }}
+                  </span>
+                </div>
+                @if (leave.reason) {
+                  <p><span>Reason:</span> {{ leave.reason }}</p>
+                }
+              </div>
+            }
+          </article>
+        }
+      }
+    </section>
+  }
+</div>
+
+<footer mat-dialog-actions class="report-actions">
+  <button mat-button type="button" (click)="close()">Close</button>
+</footer>

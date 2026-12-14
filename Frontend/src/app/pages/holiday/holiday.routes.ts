@@ -13,6 +13,12 @@ export const routes: Routes = [
       },
       { path: 'compo-off/:id',  loadComponent: () => import('./add-combooff/add-combooff.component').then(c => c.AddCombooffComponent),
         data: { breadcrumb: 'Compo-Off' } , canActivate: [AuthGuard]
+      },
+      {
+        path: 'compoff-report',
+        loadComponent: () => import('./comp-off-report/comp-off-report.component').then(c => c.CompOffReportComponent),
+        data: { breadcrumb: 'Employee Comp-Off Details' },
+        canActivate: [AuthGuard]
       }
     ]
   },

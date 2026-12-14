@@ -57,7 +57,18 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadComponent: () => import('./leave-reports/leave-reports.component').then(c => c.LeaveReportsComponent),
+        loadComponent: () => import('./leave-report/leave-report.component').then(c => c.LeaveReportComponent),
+        canActivate: [AuthGuard]
+      },
+    ]
+  },
+  {
+    path: 'leave-report-calendar',
+    data: { breadcrumb: 'Calendar' },
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./leave-reports/leave-reports.component').then(c => c.LeaveReportCalendarComponent),
         canActivate: [AuthGuard]
       },
     ]

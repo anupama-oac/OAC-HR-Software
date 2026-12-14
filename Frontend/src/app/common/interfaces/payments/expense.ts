@@ -9,13 +9,20 @@ export interface Expense {
     status: string
     count: number
     notes:  string
+    description?: string
+    expenseType?: string | null
+    expenseDate?: string | Date
+    createdAt?: string | Date
     currency: string,
     amount: number
 
     userId: number
+    createdById?: number | null
+    approvedById?: number | null
     paymentMode: string
 
     user: User
+    approvedBy?: User | null
     manager: User
     ma: User
 

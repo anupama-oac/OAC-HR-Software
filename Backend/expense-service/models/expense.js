@@ -11,6 +11,18 @@ const Expense = sequelize.define('expense', {
     type: DataTypes.INTEGER,
     allowNull: false
   },
+  createdById: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  approvedById: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  expenseType: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
   amount: {
     type: DataTypes.FLOAT,
     allowNull: false

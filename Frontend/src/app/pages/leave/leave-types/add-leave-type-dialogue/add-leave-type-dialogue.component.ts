@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -10,8 +10,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatSelectModule } from '@angular/material/select';
 import { LeaveType } from '../../../../common/interfaces/leaves/leaveType';
 import { NewLeaveService } from '@services/new-leave.service';
+import { UsersService } from '@services/users.service';
+import { User } from '../../../../common/interfaces/users/user';
+import { Subscription } from 'rxjs';
 
 export interface LeavePreset {
   name: string;
@@ -32,20 +37,33 @@ export interface LeavePreset {
     MatButtonModule,
     MatProgressSpinnerModule,
     MatDialogModule,
-    MatTooltipModule
+    MatTooltipModule,
+    MatCheckboxModule,
+    MatSelectModule
   ],
   templateUrl: './add-leave-type-dialogue.component.html',
   styleUrl: './add-leave-type-dialogue.component.scss'
 })
-export class AddLeaveTypeDialogueComponent implements OnInit {
+export class AddLeaveTypeDialogueComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly leaveService = inject(NewLeaveService);
+  private readonly usersService = inject(UsersService);
   private readonly snackBar = inject(MatSnackBar);
   public readonly dialogRef = inject(MatDialogRef<AddLeaveTypeDialogueComponent>);
-  public readonly leaveType: LeaveType | null = inject(MAT_DIALOG_DATA, { optional: true });
+  public leaveType: LeaveType | null = inject(MAT_DIALOG_DATA, { optional: true });
 
   public isEdit: boolean = false;
   public isSubmitting: boolean = false;
+  public isLoadingLeaveType: boolean = false;
+  public leaveTypeLoadError: string = '';
+  public restrictToSelectedEmployees: boolean = false;
+  public employees: User[] = [];
+  public isLoadingEmployees: boolean = false;
+  public employeeLoadError: string = '';
+  private employeeSub?: Subscription;
+  private fallbackEmployeeSub?: Subscription;
+  private leaveTypeSub?: Subscription;
+  private initialApplicableEmployeeIds: number[] | null = null;
 
   public readonly presets: LeavePreset[] = [
     { name: 'Maternity Leave', category: 'Parental', icon: 'child_friendly', description: 'Paid maternity leave for new mothers' },
@@ -59,7 +77,8 @@ export class AddLeaveTypeDialogueComponent implements OnInit {
   ];
 
   public leaveTypeForm = this.fb.group({
-    leaveTypeName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(50)]]
+    leaveTypeName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(50)]],
+    applicableEmployeeIds: this.fb.control<number[]>([])
   });
 
   ngOnInit(): void {
@@ -68,7 +87,51 @@ export class AddLeaveTypeDialogueComponent implements OnInit {
       this.leaveTypeForm.patchValue({
         leaveTypeName: this.leaveType.leaveTypeName
       });
+      this.loadLeaveTypeForEdit();
     }
+  }
+
+  public loadLeaveTypeForEdit(): void {
+    if (!this.leaveType) return;
+
+    this.isLoadingLeaveType = true;
+    this.leaveTypeLoadError = '';
+    this.leaveTypeForm.disable({ emitEvent: false });
+    this.leaveTypeSub?.unsubscribe();
+    this.leaveTypeSub = this.leaveService.getLeaveTypeById(this.leaveType.id).subscribe({
+      next: (leaveType) => {
+        this.leaveType = leaveType;
+        const applicableEmployeeIds = leaveType.applicableEmployeeIds?.length
+          ? [...leaveType.applicableEmployeeIds]
+          : null;
+        this.initialApplicableEmployeeIds = applicableEmployeeIds
+          ? [...applicableEmployeeIds].sort((a, b) => a - b)
+          : null;
+        this.leaveTypeForm.patchValue({
+          leaveTypeName: leaveType.leaveTypeName,
+          applicableEmployeeIds: applicableEmployeeIds || []
+        });
+        this.restrictToSelectedEmployees = Boolean(applicableEmployeeIds);
+        if (applicableEmployeeIds) {
+          this.leaveTypeForm.controls.applicableEmployeeIds.setValidators(Validators.required);
+          this.loadEmployees();
+        } else {
+          this.leaveTypeForm.controls.applicableEmployeeIds.clearValidators();
+        }
+        this.leaveTypeForm.enable({ emitEvent: false });
+        this.leaveTypeForm.updateValueAndValidity({ emitEvent: false });
+        this.isLoadingLeaveType = false;
+      },
+      error: (error) => {
+        console.error('Failed to load leave type eligibility for editing:', error);
+        this.leaveTypeLoadError = 'Could not load the saved leave eligibility. Retry or close and reopen this dialog.';
+        this.isLoadingLeaveType = false;
+      }
+    });
+  }
+
+  public get selectedEmployeeCount(): number {
+    return this.leaveTypeForm.controls.applicableEmployeeIds.value?.length || 0;
   }
 
   public get currentName(): string {
@@ -81,13 +144,93 @@ export class AddLeaveTypeDialogueComponent implements OnInit {
 
   public get isCoreType(): boolean {
     if (!this.leaveType) return false;
-    const core = ['Casual Leave', 'Sick Leave', 'Comp Off', 'LOP', 'Maternity Leave'];
+    const core = ['Casual Leave', 'Sick Leave', 'Comp Off', 'LOP'];
     return core.includes(this.leaveType.leaveTypeName);
   }
 
   public get isUnchanged(): boolean {
     if (!this.isEdit || !this.leaveType) return false;
-    return this.currentName.trim() === (this.leaveType.leaveTypeName || '').trim();
+    if (this.currentName.trim() !== (this.leaveType.leaveTypeName || '').trim()) return false;
+    if (this.isCoreType) return true;
+
+    const currentApplicableEmployeeIds = this.restrictToSelectedEmployees
+      ? [...(this.leaveTypeForm.controls.applicableEmployeeIds.value || [])].sort((a, b) => a - b)
+      : null;
+    return JSON.stringify(currentApplicableEmployeeIds) === JSON.stringify(this.initialApplicableEmployeeIds);
+  }
+
+  public setEmployeeRestriction(enabled: boolean): void {
+    this.restrictToSelectedEmployees = enabled;
+    const control = this.leaveTypeForm.controls.applicableEmployeeIds;
+
+    if (enabled) {
+      control.setValidators(Validators.required);
+      this.loadEmployees();
+    } else {
+      control.clearValidators();
+      control.setValue([]);
+    }
+
+    control.updateValueAndValidity();
+  }
+
+  private loadEmployees(): void {
+    if (this.employees.length || this.isLoadingEmployees) return;
+
+    this.isLoadingEmployees = true;
+    this.employeeLoadError = '';
+    this.employeeSub = this.usersService.getConfirmedEmployees().subscribe({
+      next: (response: any) => {
+        const confirmedEmployees = this.normalizeEmployees(response);
+        if (confirmedEmployees.length) {
+          this.employees = confirmedEmployees;
+          this.isLoadingEmployees = false;
+        } else {
+          this.loadActiveEmployees();
+        }
+      },
+      error: (error) => {
+        console.warn('Could not load confirmed employees; falling back to active users:', error);
+        this.loadActiveEmployees();
+      }
+    });
+  }
+
+  private loadActiveEmployees(): void {
+    this.fallbackEmployeeSub = this.usersService.getUser('', 1, 1000).subscribe({
+      next: (response: any) => {
+        this.employees = this.normalizeEmployees(response)
+          .filter(employee => !employee.separated && employee.status !== false);
+        this.isLoadingEmployees = false;
+        if (!this.employees.length) {
+          this.employeeLoadError = 'No active employees are available to select.';
+        }
+      },
+      error: (error) => {
+        console.error('Failed to load employees for leave type eligibility:', error);
+        this.employeeLoadError = 'Could not load employees. Retry by toggling the restriction off and on.';
+        this.isLoadingEmployees = false;
+      }
+    });
+  }
+
+  private normalizeEmployees(response: any): User[] {
+    const employees: User[] = Array.isArray(response)
+      ? response
+      : (Array.isArray(response?.items) ? response.items : []);
+    return employees
+      .filter(employee => employee && Number.isSafeInteger(Number(employee.id)) && Number(employee.id) > 0)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }
+
+  private hasSavedEmployeeEligibility(response: any, expectedIds: number[] | null | undefined): boolean {
+    if (!expectedIds?.length) return true;
+
+    const savedIds = response?.leaveType?.applicableEmployeeIds;
+    if (!Array.isArray(savedIds)) return false;
+
+    const normalizeIds = (ids: number[]) => [...ids].map(Number).sort((a, b) => a - b);
+    return JSON.stringify(normalizeIds(savedIds)) === JSON.stringify(normalizeIds(expectedIds));
   }
 
   public isPresetSelected(presetName: string): boolean {
@@ -167,7 +310,7 @@ export class AddLeaveTypeDialogueComponent implements OnInit {
   }
 
   public onSubmit(): void {
-    if (this.leaveTypeForm.invalid || this.isSubmitting || this.isUnchanged) {
+    if (this.leaveTypeForm.invalid || this.isSubmitting || this.isLoadingLeaveType || this.leaveTypeLoadError || this.isUnchanged) {
       this.leaveTypeForm.markAllAsTouched();
       return;
     }
@@ -176,12 +319,24 @@ export class AddLeaveTypeDialogueComponent implements OnInit {
     if (!rawName) return;
 
     this.isSubmitting = true;
-    const payload = { leaveTypeName: rawName };
+    const payload: { leaveTypeName: string; applicableEmployeeIds?: number[] | null } = {
+      leaveTypeName: rawName
+    };
+    if (!this.isCoreType) {
+      payload.applicableEmployeeIds = this.restrictToSelectedEmployees
+        ? this.leaveTypeForm.controls.applicableEmployeeIds.value || []
+        : null;
+    }
 
     if (this.isEdit && this.leaveType) {
       this.leaveService.updateLeaveType(this.leaveType.id, payload).subscribe({
         next: (res: any) => {
           this.isSubmitting = false;
+          if (!this.hasSavedEmployeeEligibility(res, payload.applicableEmployeeIds)) {
+            console.error('Leave type update response did not confirm the selected employee eligibility.');
+            this.snackBar.open('Employee eligibility was not saved. Restart the Leave Service and try again.', 'Close', { duration: 5000 });
+            return;
+          }
           this.snackBar.open(res?.message || 'Leave Type updated successfully!', 'Close', { duration: 3000 });
           this.dialogRef.close(true);
         },
@@ -195,6 +350,11 @@ export class AddLeaveTypeDialogueComponent implements OnInit {
       this.leaveService.addLeaveType(payload).subscribe({
         next: (res: any) => {
           this.isSubmitting = false;
+          if (!this.hasSavedEmployeeEligibility(res, payload.applicableEmployeeIds)) {
+            console.error('Leave type creation response did not confirm the selected employee eligibility.');
+            this.snackBar.open('Employee eligibility was not saved. Restart the Leave Service and try again.', 'Close', { duration: 5000 });
+            return;
+          }
           this.snackBar.open(res?.message || 'Leave Type created successfully!', 'Close', { duration: 3000 });
           this.dialogRef.close(true);
         },
@@ -209,5 +369,11 @@ export class AddLeaveTypeDialogueComponent implements OnInit {
 
   public close(): void {
     this.dialogRef.close(false);
+  }
+
+  public ngOnDestroy(): void {
+    this.employeeSub?.unsubscribe();
+    this.fallbackEmployeeSub?.unsubscribe();
+    this.leaveTypeSub?.unsubscribe();
   }
 }

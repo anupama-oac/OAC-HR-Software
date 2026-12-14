@@ -149,6 +149,7 @@
               <th class="th-sno">SI No.</th>
               <th class="th-name">Leave Type Category</th>
               <th class="th-classification">Classification</th>
+              <th class="th-eligibility">Applicable Employees</th>
               <th class="th-id">System ID</th>
               <th class="th-actions">Actions</th>
             </tr>
@@ -186,6 +187,25 @@
                     <mat-icon>{{ isCore ? 'verified_user' : 'tune' }}</mat-icon>
                     <span>{{ getCategoryLabel(item.leaveTypeName) }}</span>
                   </span>
+                </td>
+
+                <td class="td-eligibility">
+                  @if (item.applicableEmployeeIds?.length) {
+                    @if (isLoadingEmployeeNames) {
+                      <span class="employee-scope-muted">Loading employees...</span>
+                    } @else {
+                      <div class="employee-scope-list">
+                        @for (employeeName of getApplicableEmployeeNames(item); track $index) {
+                          <span class="employee-scope-chip">{{ employeeName }}</span>
+                        }
+                      </div>
+                    }
+                  } @else {
+                    <span class="company-wide-scope">
+                      <mat-icon>groups</mat-icon>
+                      <span>All employees</span>
+                    </span>
+                  }
                 </td>
 
                 <!-- System ID -->

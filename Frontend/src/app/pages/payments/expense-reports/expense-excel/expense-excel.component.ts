@@ -58,7 +58,7 @@ export class ExpenseExcelComponent {
       link.href = url;
 
       // Set the filename and file type
-      link.download = 'PaymentExcel_2024-10-17.xlsx'; 
+      link.download = this.fileName || 'Expense_Report.xlsx';
       document.body.appendChild(link);
 
       link.click();

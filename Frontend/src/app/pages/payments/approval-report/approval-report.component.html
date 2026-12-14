@@ -70,7 +70,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let invoice of invoices; let i = index" [routerLink]="['/login/viewApproval/viewinvoices/', invoice.id]">
+            <tr *ngFor="let invoice of invoices; let i = index" [routerLink]="['/login/payments/viewinvoices/', invoice.id]">
               <td [attr.data-label]="'InvoiceNo'">{{invoice.piNo || '-'}}</td>
               <td [attr.data-label]="'SP'">{{invoice.salesPerson?.name || '-'}}</td>
               <td [attr.data-label]="'KAM'">{{invoice.kam?.name || '-'}}</td>

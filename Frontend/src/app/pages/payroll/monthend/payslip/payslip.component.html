@@ -1,6 +1,6 @@
 @if(payroll && fullValue){
     <div class="header">
-        <button class="download-button exclude-from-pdf" (click)="downloadPDF()">Download</button>
+        <button class="download-button exclude-from-pdf" (click)="downloadPDF()">Download PDF</button>
     </div>
     <div class="payroll-container">
         <div class="header-row">
@@ -12,217 +12,168 @@
                 <p>BUILDING NO.48/768-C-2 SHREE LATHA BUILDING EROOR, THRIPUNITHURA, ERNAKULAM, KL 682306.</p>
             </div>
         </div>
-        <h2 class="payslip-title">Payslip for the month of {{payroll.payedFor}}</h2>
-        <table class="company-info">
-            <tr>
-                <td>
-                  <div style="display: flex; align-items: center; width: 100%;">
-                    <span style="flex: 1;">Name</span>
-                    <span style="width: 20px; text-align: center;">:</span>
-                    <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.user.name}}</span>
-                  </div>
-                </td>
-                <td>
-                  <div style="display: flex; align-items: center; width: 100%;">
-                    <span style="flex: 1;">Employee No</span>
-                    <span style="width: 20px; text-align: center;">:</span>
-                    <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.user.empNo}}</span>
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <div style="display: flex; align-items: center; width: 100%;">
-                    <span style="flex: 1;">Joining Date</span>
-                    <span style="width: 20px; text-align: center;">:</span>
-                    <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{dateOfJoining | date: 'dd-MM-yyyy'}}</span>
-                  </div>
-                </td>
-                <td>
-                  <div style="display: flex; align-items: center; width: 100%;">
-                    <span style="flex: 1;">Bank Name</span>
-                    <span style="width: 20px; text-align: center;">:</span>
-                    <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{bankInfo?.bankName}}</span>
-                  </div>
-                </td>
-              </tr>
-            <tr>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">Designation</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.user?.userPosition?.designation?.designationName || empUser?.role?.roleName}}</span>
-                      </div>
-                </td>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">Bank Account No</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{bankInfo?.accountNo}}</span>
-                      </div>
-                </td>
-            </tr>
-            <tr>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">Department</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.user?.userPosition?.department}}</span>
-                    </div>
-                </td>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">PAN Number</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{statutory?.panNumber}}</span>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">Location</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.user?.userPosition?.location}}</span>
-                    </div>
-                </td>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">PF No</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{statutory?.pfNumber}}</span>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">Effective Work Days</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{workingDays}}</span>
-                    </div>
-                </td>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">PF UAN</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{statutory?.uanNumber}}</span>
-                    </div>
-                </td>
-            </tr>
-            <tr>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">LOP</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.leaveDays}}</span>
-                    </div>
-                </td>
-                <td>
-                    <div style="display: flex; align-items: center; width: 100%;">
-                        <span style="flex: 1;">Earned Leave</span>
-                        <span style="width: 20px; text-align: center;">:</span>
-                        <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.leaveEncashment}}</span>
-                    </div>
-                </td>
-            </tr>
-        </table>
+        <div class="payslip-title-bar">Payslip for the month of {{payroll.payedFor}}</div>
 
-        <div class="section-title">Earnings and Deductions</div>
-
-        <table class="earnings-deductions">
-            <thead>
+        <div class="payslip-body">
+            <table class="company-info">
                 <tr>
-                    <th>Earnings</th>
-                    <th></th>
-                    <th>Deductions</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>BASIC</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.basic}}</td>
-                    <td>PF</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.pfDeduction}}</td>
-                </tr>
-                <tr>
-                    <td>HRA</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.hra}}</td>
-                    <td>TDS</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.tds}}</td>
-                </tr>
-                <tr>
-                    <td>SPECIAL ALLOWANCE</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.specialAllowance}}</td>
-                    <td>Advance</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.advanceAmount}}</td>
-                </tr>
-                <tr>
-                    <td>CONVEYANCE ALLOWANCE</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.conveyanceAllowance}}</td>
-                    <td>LOP</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.leaveDeduction}}</td>
-                </tr>
-                <tr>
-                    <td>TRAVEL ALLOWANCE</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.lta}}</td>
-                    <td>ESI</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.esi}}</td>
-                </tr>
-                <tr>
-                  <td>OVER TIME</td>
-                  <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.ot}}</td>
-                  <td>PROFESSIONAL TAX</td>
-                  <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.incentiveDeduction}}</td>
-              </tr>
-              <tr>
-                <td>PAY OUT</td>
-                <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.payOut}}</td>
-                <td></td>
-                <td></td>
-              </tr>
-              <tr>
-                <td>INCENTIVE</td>
-                <td style="font-weight: bolder; color: rgb(8, 72, 115);">{{payroll.incentive}}</td>
-                <td></td>
-                <td></td>
-              </tr>
-                <tr *ngIf="payroll.payedFor?.includes('December')">
-                    <td>EARNED LEAVE</td>
-                    <td style="font-weight: bolder; color: rgb(8, 72, 115);">
-                        {{ payroll.leaveEncashmentAmount }}
+                    <td>
+                        <span class="lbl">Employee Name</span>
+                        <span class="val">: {{payroll.user?.name || '-'}}</span>
                     </td>
-                    <td></td>
-                    <td></td>
-                </tr>
-
-                <tr>
-                    <td colspan="2">
-                        <div style="display: flex; align-items: center; width: 100%;">
-                            <span style="flex: 1;">Total Earnings</span>
-                            <span style="width: 20px; text-align: center;">:</span>
-                            <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">INR {{ calculateTotalEarnings() }}</span>
-                        </div>
-                    </td>
-                    <td colspan="2">
-                        <div style="display: flex; align-items: center; width: 100%;">
-                            <span style="flex: 1;">Total Deductions</span>
-                            <span style="width: 20px; text-align: center;">:</span>
-                            <span style="flex: 1; font-weight: bolder; color: rgb(8, 72, 115);">INR {{ calculateTotalDeductions() }}</span>
-                        </div>
+                    <td>
+                        <span class="lbl">Employee No</span>
+                        <span class="val">: {{payroll.user?.empNo || '-'}}</span>
                     </td>
                 </tr>
-            </tbody>
-        </table>
+                <tr>
+                    <td>
+                        <span class="lbl">Joining Date</span>
+                        <span class="val">: {{dateOfJoining ? (dateOfJoining | date: 'dd-MM-yyyy') : '-'}}</span>
+                    </td>
+                    <td>
+                        <span class="lbl">Bank Name</span>
+                        <span class="val">: {{bankInfo?.bankName || '-'}}</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="lbl">Designation</span>
+                        <span class="val">: {{payroll.user?.userPosition?.designation?.designationName || empUser?.role?.roleName || '-'}}</span>
+                    </td>
+                    <td>
+                        <span class="lbl">Bank Account No</span>
+                        <span class="val">: {{bankInfo?.accountNo || '-'}}</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="lbl">Department</span>
+                        <span class="val">: {{payroll.user?.userPosition?.department || '-'}}</span>
+                    </td>
+                    <td>
+                        <span class="lbl">PAN Number</span>
+                        <span class="val">: {{statutory?.panNumber || '-'}}</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="lbl">Location</span>
+                        <span class="val">: {{payroll.user?.userPosition?.location || '-'}}</span>
+                    </td>
+                    <td>
+                        <span class="lbl">PF No</span>
+                        <span class="val">: {{statutory?.pfNumber || '-'}}</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="lbl">Effective Work Days</span>
+                        <span class="val">: {{workingDays}}</span>
+                    </td>
+                    <td>
+                        <span class="lbl">PF UAN</span>
+                        <span class="val">: {{statutory?.uanNumber || '-'}}</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="lbl">LOP Days</span>
+                        <span class="val">: {{(payroll.leaveDays || 0) | number:'1.2-2'}}</span>
+                    </td>
+                    <td>
+                        <span class="lbl">Earned Leave</span>
+                        <span class="val">: {{(payroll.leaveEncashment || 0) | number:'1.2-2'}}</span>
+                    </td>
+                </tr>
+            </table>
 
-        <div class="net-pay">
-            <p>Net Pay for the month (Total Earnings - Total Deductions): <a  style="font-weight: bolder; color: rgb(8, 72, 115);">INR {{payroll.toPay}}</a></p>
-            <p><a  style="font-weight: bolder; color: rgb(8, 72, 115);">(Rupees {{ getAmountInWords() | titlecase }} Only)</a></p>
+            <div class="section-title">Earnings &amp; Deductions Breakdown</div>
+
+            <table class="earnings-deductions">
+                <thead>
+                    <tr>
+                        <th style="width: 32%;">Earnings</th>
+                        <th class="amt">Amount (INR)</th>
+                        <th style="width: 32%;">Deductions</th>
+                        <th class="amt">Amount (INR)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Basic</td>
+                        <td class="amt">{{(payroll.basic || 0) | number:'1.2-2'}}</td>
+                        <td>Provident Fund (PF)</td>
+                        <td class="amt">{{(payroll.pfDeduction || 0) | number:'1.2-2'}}</td>
+                    </tr>
+                    <tr>
+                        <td>HRA</td>
+                        <td class="amt">{{(payroll.hra || 0) | number:'1.2-2'}}</td>
+                        <td>ESI</td>
+                        <td class="amt">{{(payroll.esi || 0) | number:'1.2-2'}}</td>
+                    </tr>
+                    <tr>
+                        <td>Special Allowance</td>
+                        <td class="amt">{{(payroll.specialAllowance || 0) | number:'1.2-2'}}</td>
+                        <td>Professional Tax</td>
+                        <td class="amt">{{(payroll.incentiveDeduction || 0) | number:'1.2-2'}}</td>
+                    </tr>
+                    <tr>
+                        <td>Conveyance Allowance</td>
+                        <td class="amt">{{(payroll.conveyanceAllowance || 0) | number:'1.2-2'}}</td>
+                        <td>TDS</td>
+                        <td class="amt">{{(payroll.tds || 0) | number:'1.2-2'}}</td>
+                    </tr>
+                    <tr>
+                        <td>Travel Allowance (LTA)</td>
+                        <td class="amt">{{(payroll.lta || 0) | number:'1.2-2'}}</td>
+                        <td>LOP Deduction</td>
+                        <td class="amt">{{(payroll.leaveDeduction || 0) | number:'1.2-2'}}</td>
+                    </tr>
+                    <tr>
+                        <td>Over Time</td>
+                        <td class="amt">{{(payroll.ot || 0) | number:'1.2-2'}}</td>
+                        <td>Salary Advance</td>
+                        <td class="amt">{{(payroll.advanceAmount || 0) | number:'1.2-2'}}</td>
+                    </tr>
+                    <tr>
+                        <td>Pay Out</td>
+                        <td class="amt">{{(payroll.payOut || 0) | number:'1.2-2'}}</td>
+                        <td></td>
+                        <td class="amt"></td>
+                    </tr>
+                    <tr>
+                        <td>Incentive</td>
+                        <td class="amt">{{(payroll.incentive || 0) | number:'1.2-2'}}</td>
+                        <td></td>
+                        <td class="amt"></td>
+                    </tr>
+                    @if (payroll.payedFor?.includes('December') || payroll.payedFor?.includes('January') || (payroll.leaveEncashmentAmount || 0) > 0) {
+                        <tr>
+                            <td>Earned Leave Encashment</td>
+                            <td class="amt">{{(payroll.leaveEncashmentAmount || 0) | number:'1.2-2'}}</td>
+                            <td></td>
+                            <td class="amt"></td>
+                        </tr>
+                    }
+                    <tr class="totals-row">
+                        <td>Total Earnings</td>
+                        <td class="amt">INR {{ calculateTotalEarnings() | number:'1.2-2' }}</td>
+                        <td>Total Deductions</td>
+                        <td class="amt">INR {{ calculateTotalDeductions() | number:'1.2-2' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="net-pay">
+                <p class="net-pay-label">Net Pay for the Month (Total Earnings - Total Deductions)</p>
+                <p class="net-pay-value">INR {{(payroll.toPay || 0) | number:'1.2-2'}}</p>
+                <p class="net-pay-words">(Rupees {{ getAmountInWords() | titlecase }} Only)</p>
+            </div>
+
+            <div class="footer">
+                <p>This is a system-generated payslip and does not require a physical signature.</p>
+            </div>
         </div>
-
-        <!-- <div class="footer">
-            <p>This is a system-generated payslip and does not require a signature.</p>
-        </div> -->
     </div>
 }

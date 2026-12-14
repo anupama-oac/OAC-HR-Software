@@ -1,5 +1,6 @@
 require('dotenv').config({ override: true });
 const express = require('express');
+const path = require('path');
 const app = express();
 const cors = require('cors');
 const helmet = require('helmet');
@@ -20,7 +21,11 @@ connectDB().then(async () => {
   console.error("Failed to connect to DB:", err);
 });
 
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false,
+  xFrameOptions: false
+}));
 
 app.use(cors({
   origin: true,
@@ -29,6 +34,9 @@ app.use(cors({
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Serve locally stored expense uploads (fallback when S3 is unavailable)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Mount routes
 app.use('/', expenseRoutes);

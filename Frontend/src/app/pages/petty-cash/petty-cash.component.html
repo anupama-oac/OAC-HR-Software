@@ -50,7 +50,7 @@
       </div>
       <div class="metric-content">
         <div class="metric-header-row">
-          <span class="metric-label">Current Balance</span>
+          <span class="metric-label">{{ selectedEmployeeFilter === 'ALL' ? 'Company Balance' : 'Employee Balance' }}</span>
           @if (selectedEmployeeFilter !== 'ALL') {
             <span class="filter-badge" [title]="selectedEmployeeName">{{ selectedEmployeeName }}</span>
           }
@@ -62,6 +62,9 @@
           <mat-icon>{{ displayedBalance >= 0 ? 'check_circle' : 'warning' }}</mat-icon>
           <span>{{ displayedBalance >= 0 ? 'Funds Available' : 'Deficit / Overdrawn' }}</span>
         </div>
+        <span class="metric-hint">
+          {{ selectedEmployeeFilter === 'ALL' ? 'Combined balance across all employee allocations' : 'Available for ' + selectedEmployeeName }}
+        </span>
       </div>
     </div>
 

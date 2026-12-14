@@ -237,8 +237,9 @@ export class ConfirmationComponent implements OnInit, OnDestroy {
 
   updateUserLeave(id: number, name: string): void {
     const dialogRef = this.dialog.open(UserLeaveComponent, {
-      width: '520px',
+      width: '900px',
       maxWidth: '95vw',
+      maxHeight: '90vh',
       data: { id: id, name: name }
     });
     this.dialogSub?.unsubscribe();

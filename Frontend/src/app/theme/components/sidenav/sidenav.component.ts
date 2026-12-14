@@ -18,6 +18,7 @@ import { User } from '../../../common/interfaces/users/user';
 import { MenuService } from '@services/menu.service';
 import { Router } from '@angular/router';
 import { A11yModule } from "@angular/cdk/a11y";
+import { UsersService } from '@services/users.service';
 
 @Component({
   selector: 'app-sidenav',
@@ -68,6 +69,8 @@ users:User;
   filteredMenuItems: Menu[] = [];
   private invoiceService = inject(InvoiceService);
   private settingsService = inject(SettingsService);
+  private readonly usersService = inject(UsersService);
+  private managerReportsSub?: Subscription;
   ngOnInit() {
     this.settings = this.settingsService.settings;
     const token = localStorage.getItem('token');
@@ -81,33 +84,33 @@ users:User;
 
   ngOnDestroy():void{
     this.loginUserSub.unsubscribe()
+    this.managerReportsSub?.unsubscribe();
   }
 
   loginUserSub:Subscription
   getUser() {
     this.loginUserSub = this.loginService.getUserById(this.userId).subscribe((res) => {
       this.user = res;
+      console.log(this.user);
+
       if (!this.user.userPosition || !this.user.userPosition.designation) {
         this.invoiceService.getRoleById(this.roleId).subscribe((roleRes) => {
           this.role = roleRes.roleName;
           this.filterMenuItemsByRole(this.role);
+          this.loadReportingManagerCompOffReport();
         });
       } else {
           const desig = this.user.userPosition.designation.designationName;
           const desigLower = (desig || '').toLowerCase().trim();
-          if (desigLower === 'hr & administration manager' || desigLower === 'hr & admin manager') {
-            this.role = 'Super Administrator';
-          } else {
-            this.role = desig;
-          }
+          this.role = desig;
           this.filterMenuItemsByRole(this.role);
+          this.loadReportingManagerCompOffReport();
       }
     });
   }
 
   private menuService = inject(MenuService);
   filterMenuItemsByRole(role: string) {
-    console.log(role);
     const lowerRole = role.toLowerCase();
     const allMenuItems = this.menuService.getVerticalMenuItems();
     if (lowerRole === 'administrator'){
@@ -141,18 +144,19 @@ users:User;
         (item.title === 'Expense' && !item.parentId) ||
         (item.title === 'Add' && item.parentId === 26) ||
         (item.title === 'View' && item.parentId === 26)||
-        item.title === 'Backup' ||
 
         (item.title === 'Leave' && !item.parentId) ||
         (item.title === 'View' && item.parentId === 8) ||
         (item.title === 'View Requests' && item.parentId === 8) ||
         (item.title === 'Calendar' && item.parentId === 8) ||
+        item.title === 'Comp-Off Report' ||
 
         (item.title === 'User Leave' && item.parentId === 8) ||
         (item.title === 'Emergency' && item.parentId === 8)||
 
         (item.title === 'Reports' && !item.parentId) ||
-        (item.title === 'Leave' && item.parentId === 21)||
+        (item.title === 'Leave Report' && item.parentId === 21)||
+        (item.title === 'Leave Report Calendar' && item.parentId === 21)||
         (item.title === 'YTD' && item.parentId === 21)
 
 
@@ -164,9 +168,6 @@ users:User;
         (item.title === 'Directory' && item.parentId === 3) ||
         (item.title === 'Confirmation' && item.parentId === 3) ||
 
-        (item.title === 'Proforma' && !item.parentId) ||
-        (item.title === 'View' && item.parentId === 5) ||
-
         (item.title === 'Payroll' && !item.parentId) ||
         (item.title === 'Advance Salary' && item.parentId === 13) ||
         (item.title === 'Month End' && item.parentId === 13) ||
@@ -176,12 +177,11 @@ users:User;
         (item.title === 'Leave' && !item.parentId) ||
         (item.title === 'View' && item.parentId === 8) ||
         (item.title === 'Calendar' && item.parentId === 8) ||
-        (item.title === 'View' && item.parentId === 8) ||
-        (item.title === 'Emergency' && item.parentId === 8) ||
-
 
         (item.title === 'Reports' && !item.parentId) ||
-        (item.title === 'Leave' && item.parentId === 21)||
+        (item.title === 'Leave Report' && item.parentId === 21)||
+        (item.title === 'Leave Report Calendar' && item.parentId === 21)||
+        (item.title === 'Comp-Off Report' && item.parentId === 21)||
         (item.title === 'Proforma' && item.parentId === 21) ||
         (item.title === 'View' && item.parentId === 22) ||
         (item.title === 'Excel' && item.parentId === 22) ||
@@ -190,17 +190,13 @@ users:User;
         (item.title === 'Add' && item.parentId === 26) ||
         (item.title === 'View' && item.parentId === 26) ||
         (item.title === 'Petty Cash' && item.parentId === 26) ||
-        
-        (item.title === 'Petty Cash' && item.parentId === 26) ||
 
         (item.title === 'Expense' && item.parentId === 21)||
         (item.title === 'View' && item.parentId === 24) ||
         (item.title === 'Excel' && item.parentId === 24)||
 
-        (item.title === 'YTD' && item.parentId === 21)||
+        (item.title === 'YTD' && item.parentId === 21)
         // (item.title === 'Leave Report' && item.parentId === 21)
-
-        item.title === 'Backup' 
         // || 
         // item.title === 'KPI'
       );
@@ -307,7 +303,9 @@ users:User;
         (item.title === 'Emergency' && item.parentId === 8)||
 
         (item.title === 'Reports' && !item.parentId) ||
-        (item.title === 'Leave' && item.parentId === 21)||
+        (item.title === 'Leave Report' && item.parentId === 21)||
+        (item.title === 'Leave Report Calendar' && item.parentId === 21)||
+        item.title === 'Comp-Off Report' ||
         (item.title === 'YTD' && item.parentId === 21)
 
       );
@@ -357,6 +355,22 @@ users:User;
 
 
       )};
+  }
+
+  private loadReportingManagerCompOffReport(): void {
+    this.managerReportsSub?.unsubscribe();
+    this.managerReportsSub = this.usersService.getUserByRm(this.userId).subscribe({
+      next: (employees) => {
+        if (Array.isArray(employees) && employees.length) {
+          const reportMenu = this.menuService.getVerticalMenuItems()
+            .find(item => item.title === 'Comp-Off Report');
+          if (reportMenu && !this.filteredMenuItems.some(item => item.title === reportMenu.title)) {
+            this.filteredMenuItems = [...this.filteredMenuItems, reportMenu];
+          }
+        }
+      },
+      error: (error) => console.warn('Could not check reporting-manager access for Comp-Off report:', error)
+    });
   }
 
   private router = inject(Router);

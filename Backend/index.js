@@ -2,8 +2,10 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { createProxyMiddleware } = require('http-proxy-middleware');
+const { initScheduler: initMonthlyBackupScheduler } = require('./scheduler/backupTask');
 
 const app = express();
+initMonthlyBackupScheduler();
 
 const allowedOrigins = [
   'https://oacnew.aerohr.in',
@@ -218,7 +220,7 @@ app.use('/api/leave', createProxyMiddleware({
 app.use('/api/userLeave', createProxyMiddleware({
   target: LEAVE_URL,
   changeOrigin: true,
-  pathRewrite: { '^/api/userLeave': '/userLeave' }
+  pathRewrite: (path) => `/userLeave${path.startsWith('/') ? path : `/${path}`}`
 }));
 
 app.use(['/api/leaveType', '/api/leaveTypes'], createProxyMiddleware({
@@ -252,6 +254,7 @@ app.use(['/api/payrolllog', '/api/payrollLog', '/payrolllog'], createProxyMiddle
 const expenseProxyOptions = {
   target: EXPENSE_URL,
   changeOrigin: true,
+  xfwd: true,
   on: {
     error: (err, req, res) => {
       console.error(`[Expense Proxy Error] Failed to proxy ${req.url} to ${EXPENSE_URL}:`, err.message);
@@ -294,6 +297,18 @@ app.use(['/api/holiday', '/api/holidays'], createProxyMiddleware({
 app.use(['/api/advanceSalary', '/advanceSalary'], createProxyMiddleware({
   target: PAYROLL_URL,
   changeOrigin: true,
+  on: {
+    error: (err, req, res) => {
+      console.error(`[Payroll Proxy Error] Failed to proxy ${req.url} to ${PAYROLL_URL}:`, err.message);
+      checkAndStartService('payroll-service', servicePorts['payroll-service']);
+      if (!res.headersSent) {
+        res.status(503).json({
+          success: false,
+          message: 'Payroll service is unavailable or starting. Please try again shortly.'
+        });
+      }
+    }
+  },
   pathRewrite: (path) => {
     const cleanPath = path && path !== '/' ? (path.startsWith('/') ? path : '/' + path) : '';
     return '/api/advanceSalary' + cleanPath;

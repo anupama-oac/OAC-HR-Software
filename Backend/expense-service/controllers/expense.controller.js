@@ -1,8 +1,85 @@
+const fs = require('fs');
+const path = require('path');
 const { Op } = require('sequelize');
 const Expense = require('../models/expense');
 const PettyCash = require('../models/pettyCash');
 const s3 = require('../utils/s3bucket');
 const authService = require('../services/authService');
+
+const LOCAL_UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'expenses');
+
+/**
+ * Builds the public URL for a locally stored expense receipt, preserving the API gateway host when proxied.
+ */
+function buildLocalUploadUrl(req, fileName) {
+  const fwdHost = req.headers['x-forwarded-host'];
+  const fwdProto = req.headers['x-forwarded-proto'];
+  if (fwdHost) {
+    const proto = String(fwdProto || req.protocol || 'http').split(',')[0].trim();
+    const host = String(fwdHost).split(',')[0].trim();
+    return `${proto}://${host}/api/expenses/uploads/expenses/${fileName}`;
+  }
+  return `${req.protocol}://${req.get('host')}/uploads/expenses/${fileName}`;
+}
+
+/**
+ * Deletes an uploaded expense file from either local disk storage or S3, ignoring missing files.
+ */
+async function deleteStoredFile(fileRef) {
+  if (!fileRef) return;
+  let refStr = typeof fileRef === 'object' && fileRef.url ? fileRef.url : String(fileRef);
+  while (refStr && typeof refStr === 'object' && refStr.url) {
+    refStr = refStr.url;
+  }
+  if (typeof refStr !== 'string' || !refStr.trim()) return;
+
+  if (refStr.includes('/uploads/expenses/') || refStr.startsWith('uploads/expenses/')) {
+    const safeName = path.basename(refStr.split('?')[0]);
+    const localPath = path.join(LOCAL_UPLOAD_DIR, safeName);
+    await fs.promises.unlink(localPath).catch(() => {});
+    return;
+  }
+
+  const keyMatch = refStr.match(/oac\/expenses\/[^?]+/);
+  if (keyMatch) {
+    const bucket = process.env.AWS_BUCKET_NAME || 'aerohr-uploads';
+    await s3.deleteObject({ Bucket: bucket, Key: keyMatch[0] }).promise().catch(() => {});
+  }
+}
+
+/**
+ * Returns true once an expense has been approved/transferred or completed and can no longer be edited or deleted.
+ */
+function isExpenseLocked(status) {
+  const s = (status || '').toLowerCase().trim();
+  return (
+    s === 'completed' ||
+    s === 'paymentcompleted' ||
+    s === 'fm approved' ||
+    s === 'om approved' ||
+    s === 'amount transferred' ||
+    s === 'bank slip issued' ||
+    s === 'card payment success' ||
+    s.includes('completed') ||
+    s.includes('transferred') ||
+    s.includes('approved')
+  );
+}
+
+function isHrExpenseCreator(user) {
+  const roleName = (user?.roleName || '').toLowerCase();
+  const designationName = (user?.designationName || '').toLowerCase();
+  return [roleName, designationName].some(name =>
+    name.includes('hr') || name.includes('human resource')
+  );
+}
+
+function normalizeExpenseType(expenseType) {
+  const normalizedType = String(expenseType || '').trim().toLowerCase();
+  if (normalizedType === 'personal expense') return 'Personal Expense';
+  if (normalizedType === 'company expense') return 'Company Expense';
+  return null;
+}
 
 const createExpense = async (req, res) => {
   try {
@@ -10,7 +87,14 @@ const createExpense = async (req, res) => {
     console.log('req.body:', JSON.stringify(req.body));
     console.log('req.user:', JSON.stringify(req.user));
 
-    const { amount, description, expenseDate, paymentMode, exNo, status, url, currency } = req.body;
+    const { amount, description, expenseDate, paymentMode, exNo, status, url, currency, expenseType } = req.body;
+    const normalizedExpenseType = normalizeExpenseType(expenseType);
+    if (isHrExpenseCreator(req.user) && !normalizedExpenseType) {
+      return res.status(400).json({
+        success: false,
+        message: 'Select Personal Expense or Company Expense.'
+      });
+    }
     
     // Only Super Admin, Finance Manager, and Operations Manager can assign expense to another employee
     const dLower = (req.user?.designationName || req.user?.roleName || '').toLowerCase().trim();
@@ -99,12 +183,14 @@ const createExpense = async (req, res) => {
     const expense = await Expense.create({
       expenseNumber,
       userId,
+      createdById: recordedBy,
       amount: numericAmount,
       description: description || null,
       expenseDate: expenseDate || new Date(),
       paymentMode: paymentMode || 'Cash',
       status: initialStatus,
       currency: currency || 'INR',
+      expenseType: isHrExpenseCreator(req.user) ? normalizedExpenseType : null,
       url: Array.isArray(url) ? url : (url ? [url] : [])
     });
 
@@ -239,6 +325,75 @@ const getAllExpenses = async (req, res) => {
   }
 };
 
+const getExpenseAdminReport = async (req, res) => {
+  try {
+    const roleName = (req.user?.roleName || '').toLowerCase().trim();
+    const designationName = (req.user?.designationName || '').toLowerCase().trim();
+    const canViewReport = Boolean(
+      req.user?.isSuperAdmin ||
+      req.user?.roleId === 1 ||
+      req.user?.systemRoleId === 1 ||
+      roleName.includes('administrator') ||
+      roleName.includes('super admin') ||
+      roleName.includes('finance manager') ||
+      roleName === 'accountant' ||
+      designationName.includes('super admin') ||
+      designationName.includes('hr & administration manager') ||
+      designationName.includes('hr & admin manager') ||
+      designationName.includes('finance manager') ||
+      designationName === 'accountant'
+    );
+
+    if (!canViewReport) {
+      return res.status(403).json({
+        success: false,
+        message: 'You do not have permission to view expense reports.'
+      });
+    }
+
+    const { exNo, expenseNumber, user, addedBy, status, startDate, endDate } = req.body || {};
+    const where = {};
+    const searchNumber = String(expenseNumber || exNo || '').trim();
+    const userId = user || addedBy;
+
+    if (searchNumber) {
+      where.expenseNumber = { [Op.iLike]: `%${searchNumber}%` };
+    }
+    if (userId) {
+      where.userId = userId;
+    }
+    if (status === 'Amount Transferred') {
+      where.status = { [Op.in]: ['FM Approved', 'Amount Transferred'] };
+    } else if (status) {
+      where.status = status;
+    }
+    if (startDate || endDate) {
+      where.expenseDate = {};
+      if (startDate) where.expenseDate[Op.gte] = startDate;
+      if (endDate) where.expenseDate[Op.lte] = endDate;
+    }
+
+    const expenses = await Expense.findAll({
+      where,
+      order: [['id', 'DESC']]
+    });
+    const userIds = [...new Set(expenses.flatMap(expense => [expense.userId, expense.approvedById]).filter(Boolean))];
+    const usersMap = await authService.getUsersMap(userIds, req.headers.authorization);
+
+    return res.status(200).json(expenses.map(expense => ({
+      ...expense.toJSON(),
+      user: usersMap[expense.userId] || null,
+      approvedBy: usersMap[expense.approvedById] || null
+    })));
+  } catch (error) {
+    console.error('Error fetching expense admin report:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Error fetching expense report'
+    });
+  }
+};
+
 const updateExpenseStatus = async (req, res) => {
   try {
     const id = req.params.id || req.body.id || req.body.expenseId;
@@ -299,8 +454,10 @@ const updateExpenseStatus = async (req, res) => {
 
     if (isApprove) {
       finalStatus = isCard ? 'OM Approved' : 'FM Approved';
+      expense.approvedById = req.user.id;
     } else if (isReject) {
       finalStatus = isCard ? 'OM Rejected' : 'FM Rejected';
+      expense.approvedById = null;
     }
 
     expense.status = finalStatus || status;
@@ -332,7 +489,7 @@ const updateExpenseStatus = async (req, res) => {
 
 const fileUpload = async (req, res) => {
   try {
-    const file = req.file;    
+    const file = req.file;
     if (!file) {
       return res.status(400).json({
         success: false,
@@ -340,32 +497,95 @@ const fileUpload = async (req, res) => {
       });
     }
 
-    const fileExtension = file.originalname.split('.').pop();
+    const ext = path.extname(file.originalname || '').replace(/^\./, '') || 'bin';
+    const fileName = `${Date.now()}-${Math.round(Math.random() * 1e9)}.${ext}`;
+    const s3Key = `oac/expenses/${fileName}`;
 
-    const fileName = `${Date.now()}-${Math.round(Math.random() * 1e9)}.${fileExtension}`;
+    try {
+      const params = {
+        Bucket: process.env.AWS_BUCKET_NAME || 'aerohr-uploads',
+        Key: s3Key,
+        Body: file.buffer,
+        ContentType: file.mimetype
+      };
+      const data = await s3.upload(params).promise();
+      return res.status(200).json({
+        success: true,
+        fileUrl: data.Location,
+        key: data.Key,
+        message: 'File uploaded successfully'
+      });
+    } catch (s3Error) {
+      // Fall back to local disk storage when S3 credentials lack bucket permissions or S3 is unreachable
+      console.warn('S3 upload failed, falling back to local storage:', s3Error.code || s3Error.message);
+      await fs.promises.mkdir(LOCAL_UPLOAD_DIR, { recursive: true });
+      await fs.promises.writeFile(path.join(LOCAL_UPLOAD_DIR, fileName), file.buffer);
+      const localUrl = buildLocalUploadUrl(req, fileName);
 
-    const params = {
-      Bucket: process.env.AWS_BUCKET_NAME || 'aerohr-uploads',
-      Key: `oac/expenses/${fileName}`,
-      Body: file.buffer,
-      ContentType: file.mimetype
-    };
-
-    const data = await s3.upload(params).promise();
-
-    return res.status(200).json({
-      success: true,
-      fileUrl: data.Location,
-      key: data.Key,
-      message: 'File uploaded successfully'
-    });
-
+      return res.status(200).json({
+        success: true,
+        fileUrl: localUrl,
+        key: `uploads/expenses/${fileName}`,
+        storage: 'local',
+        message: 'File uploaded successfully'
+      });
+    }
   } catch (error) {
-    console.error('S3 upload error:', error);
-
+    console.error('File upload error:', error);
     return res.status(500).json({
       success: false,
       message: error.message || 'Error uploading file'
+    });
+  }
+};
+
+const fileDelete = async (req, res) => {
+  try {
+    const { id, index, key } = req.query;
+    if (key && key !== 'undefined') {
+      await deleteStoredFile(key);
+    }
+
+    if (id && id !== 'undefined') {
+      const expense = await Expense.findByPk(id);
+      if (expense && Array.isArray(expense.url)) {
+        const idx = Number(index);
+        const updatedUrls = [...expense.url];
+        if (!isNaN(idx) && idx >= 0 && idx < updatedUrls.length) {
+          await deleteStoredFile(updatedUrls[idx]);
+          updatedUrls.splice(idx, 1);
+          expense.url = updatedUrls;
+          await expense.save();
+        }
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'File deleted successfully'
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Error deleting file'
+    });
+  }
+};
+
+const fileDeleteByUrl = async (req, res) => {
+  try {
+    const { key } = req.query;
+    if (key && key !== 'undefined') {
+      await deleteStoredFile(key);
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'File deleted successfully'
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Error deleting file'
     });
   }
 };
@@ -469,11 +689,18 @@ const updateExpense = async (req, res) => {
     if (!canManageAll && expense.userId !== req.user.id) {
       return res.status(403).json({
         success: false,
-        message: 'You are only authorized to delete expenses added by yourself.'
+        message: 'You are only authorized to edit expenses added by yourself.'
       });
     }
 
-    const { amount, description, notes, expenseDate, paymentMode, exNo, expenseNumber, status, url, userId, currency } = req.body;
+    if (isExpenseLocked(expense.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Approved, transferred, or completed expenses cannot be edited.'
+      });
+    }
+
+    const { amount, description, notes, expenseDate, paymentMode, exNo, expenseNumber, status, url, userId, currency, expenseType } = req.body;
     
     // Front end sends `notes` or `description` depending on the interface
     const desc = description || notes;
@@ -508,6 +735,16 @@ const updateExpense = async (req, res) => {
     const newUserId = (userId !== undefined && canManageAnyUserExpense) ? userId : oldUserId;
     const newDesc = desc !== undefined ? desc : oldDescription;
     const newExpenseDate = expenseDate !== undefined ? expenseDate : expense.expenseDate;
+    if (isHrExpenseCreator(req.user) && expenseType) {
+      const normalizedExpenseType = normalizeExpenseType(expenseType);
+      if (!normalizedExpenseType) {
+        return res.status(400).json({
+          success: false,
+          message: 'Select Personal Expense or Company Expense.'
+        });
+      }
+      expense.expenseType = normalizedExpenseType;
+    }
 
     // Check Petty Cash Balance if needed
     if (newPaymentMode === 'Petty Cash' && newAmount > 0) {
@@ -660,6 +897,13 @@ const deleteExpense = async (req, res) => {
       });
     }
 
+    if (isExpenseLocked(expense.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Approved, transferred, or completed expenses cannot be deleted.'
+      });
+    }
+
     // Refund petty cash if it was a petty cash expense
     if (expense.paymentMode === 'Petty Cash' && expense.amount > 0) {
       await PettyCash.create({
@@ -670,6 +914,12 @@ const deleteExpense = async (req, res) => {
         recordedBy: req.user ? req.user.id : expense.userId,
         userId: expense.userId
       });
+    }
+
+    if (Array.isArray(expense.url)) {
+      for (const fileRef of expense.url) {
+        await deleteStoredFile(fileRef);
+      }
     }
 
     await expense.destroy();
@@ -689,9 +939,12 @@ const deleteExpense = async (req, res) => {
 module.exports = {
   createExpense,
   getAllExpenses,
+  getExpenseAdminReport,
   getUserExpenses,
   updateExpenseStatus,
   fileUpload,
+  fileDelete,
+  fileDeleteByUrl,
   getExpenseById,
   updateExpense,
   deleteExpense

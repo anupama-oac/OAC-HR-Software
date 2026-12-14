@@ -65,14 +65,6 @@
         
         <!-- STEP 1: Employee & Leave Type -->
         <div class="form-block">
-          <div class="block-header">
-            <span class="block-step">1</span>
-            <div class="block-info">
-              <h4 class="block-title">Leave Details</h4>
-              <p class="block-sub">Select the leave type and employee</p>
-            </div>
-          </div>
-
           <div class="form-grid-2">
             <!-- Employee Selection: Admin/HR can search, regular employee is auto-selected -->
             @if(!employeeStat) {
@@ -123,14 +115,6 @@
 
         <!-- STEP 2: Date Range -->
         <div class="form-block">
-          <div class="block-header">
-            <span class="block-step">2</span>
-            <div class="block-info">
-              <h4 class="block-title">Date Range</h4>
-              <p class="block-sub">Choose when your leave begins and ends</p>
-            </div>
-          </div>
-
           <div class="form-grid-2">
             <!-- Start Date -->
             <mat-form-field appearance="outline" class="w-full">
@@ -158,15 +142,7 @@
 
         <!-- STEP 3: Daily Session Schedule -->
         <div class="form-block">
-          <div class="block-header session-header-row">
-            <div class="block-header-left">
-              <span class="block-step">3</span>
-              <div class="block-info">
-                <h4 class="block-title">Session Schedule</h4>
-                <p class="block-sub">Configure morning and afternoon sessions for each selected day</p>
-              </div>
-            </div>
-
+          <div class="session-header-row">
             @if(leaveDates.controls.length > 0) {
               <div class="session-actions">
                 <div class="duration-pill">
@@ -200,6 +176,9 @@
                         <mat-icon class="icon-xs">warning</mat-icon> Cert Required
                       </span>
                     }
+                    @if(!leaveDate.get('session1')?.value && !leaveDate.get('session2')?.value) {
+                      <span class="excluded-day-badge">Not counted</span>
+                    }
                   </div>
 
                   <div class="session-toggles-col">
@@ -232,14 +211,6 @@
 
         <!-- STEP 4: Reason & Supporting Documents -->
         <div class="form-block">
-          <div class="block-header">
-            <span class="block-step">4</span>
-            <div class="block-info">
-              <h4 class="block-title">Reason & Documents</h4>
-              <p class="block-sub">State the reason for leave and attach supporting proof if required</p>
-            </div>
-          </div>
-
           <!-- Reason Textarea -->
           <mat-form-field appearance="outline" class="w-full">
             <mat-label>Reason for Leave</mat-label>

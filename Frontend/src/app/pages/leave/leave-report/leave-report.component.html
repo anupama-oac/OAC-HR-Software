@@ -1,0 +1,121 @@
+<main class="leave-report-page">
+  <section class="report-header">
+    <div class="report-heading">
+      <h1>Leave Report</h1>
+      <p>Browse all approved leave records, then narrow the report by date or employee.</p>
+    </div>
+
+    <div class="report-filters">
+      <div class="filter-field">
+        <label for="employeeSearch">Search by Employee</label>
+        <input id="employeeSearch" type="search" placeholder="Enter employee name"
+               [value]="searchText" (input)="onSearch($event)">
+      </div>
+
+      <div class="filter-field">
+        <label for="reportMode">Report Period</label>
+        <select id="reportMode" [(ngModel)]="reportMode" (ngModelChange)="onModeChange()">
+          <option value="single">Single Day</option>
+          <option value="range">Date Range</option>
+        </select>
+      </div>
+
+      @if (reportMode === 'single') {
+        <div class="filter-field">
+          <label for="selectedDate">Select Date</label>
+          <input id="selectedDate" type="date" [ngModel]="selectedDate"
+                 (ngModelChange)="onDateChange($event)">
+        </div>
+        @if (selectedDate) {
+          <button type="button" class="clear-dates-button" (click)="clearDates()">Clear Date</button>
+        }
+      }
+
+      @if (reportMode === 'range') {
+        <div class="date-range-fields">
+          <div class="filter-field">
+            <label for="fromDate">From</label>
+            <input id="fromDate" type="date" [ngModel]="fromDate"
+                   (ngModelChange)="onFromDateChange($event)">
+          </div>
+          <div class="filter-field">
+            <label for="toDate">To</label>
+            <input id="toDate" type="date" [ngModel]="toDate" [min]="fromDate || null"
+                   (ngModelChange)="onToDateChange($event)">
+          </div>
+          @if (fromDate || toDate) {
+            <button type="button" class="clear-dates-button" (click)="clearDates()">Clear Dates</button>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (isDateRangeInvalid) {
+    <p class="report-message">The start date must be on or before the end date.</p>
+  }
+
+  @if (!isDateRangeInvalid) {
+    <div class="report-results-heading">
+      <h2 class="report-period-title">
+        @if (!hasReportPeriod) {
+          All Approved Leave
+        } @else if (reportMode === 'single') {
+          Approved leave on {{ selectedDate | date:'longDate' }}
+        } @else {
+          Approved leave from {{ fromDate | date:'mediumDate' }} to {{ toDate | date:'mediumDate' }}
+        }
+      </h2>
+      <button type="button" class="export-button" (click)="exportReport()"
+              [disabled]="isExporting">
+        {{ isExporting ? 'Exporting...' : 'Export Excel' }}
+      </button>
+    </div>
+
+    @if (dateReport.length > 0) {
+      <div class="report-table-container">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Date</th>
+              <th>Leave Type</th>
+              <th>Sessions</th>
+              <th>Duration</th>
+              <th>Status</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let leave of dateReport">
+              <td class="employee-cell">{{ leave.employeeName }}</td>
+              <td>{{ leave.date | date:'mediumDate' }}</td>
+              <td>{{ leave.leaveType }}</td>
+              <td>
+                <span class="session-pill">
+                  {{ leave.session1 && leave.session2 ? 'Full Day' : (leave.session1 ? 'Morning' : 'Afternoon') }}
+                </span>
+              </td>
+              <td><span class="duration-pill">{{ leave.duration }} day{{ leave.duration === 1 ? '' : 's' }}</span></td>
+              <td><span class="status-pill">{{ leave.status }}</span></td>
+              <td class="reason-cell">{{ leave.notes || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="report-message">
+        {{ hasReportPeriod ? 'No approved leave found for the selected period.' : 'No approved leave records found.' }}
+      </p>
+    }
+  }
+
+  <mat-paginator
+    [hidden]="isDateRangeInvalid"
+    [length]="totalItems"
+    [pageSize]="pageSize"
+    [pageIndex]="currentPage - 1"
+    [pageSizeOptions]="[10, 20, 30, 50, 100]"
+    (page)="onPageChanged($event)">
+  </mat-paginator>
+</main>

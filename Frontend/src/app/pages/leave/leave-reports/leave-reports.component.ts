@@ -10,7 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 @Component({
-  selector: 'app-leave-reports',
+  selector: 'app-leave-report-calendar',
   standalone: true,
   imports: [ MatPaginatorModule, MatSelectModule,
     CommonModule, // Required for *ngFor and *ngIf
@@ -19,7 +19,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
   templateUrl: './leave-reports.component.html',
   styleUrl: './leave-reports.component.scss',
 })
-export class LeaveReportsComponent {
+export class LeaveReportCalendarComponent {
   employees: any[] = [];
   selectedYear: number = new Date().getFullYear(); // Default to the current year
   years: number[] = []; 
@@ -76,12 +76,14 @@ export class LeaveReportsComponent {
   public searchText!: string;
   search(event: Event){
     this.searchText = (event.target as HTMLInputElement).value.trim()
+    this.currentPage = 1;
     this.getReport()
   }
 
   selectedMonth: number | null = null;
   onYearChange(value: any){
     this.selectedYear = value;
+    this.currentPage = 1;
     this.getReport()
   }
 

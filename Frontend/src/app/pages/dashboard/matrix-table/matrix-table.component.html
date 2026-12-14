@@ -20,7 +20,7 @@
                         @for (item of wtInvoices; track $index) {
                             <tr>
                                 <td class="project">
-                                    <a [routerLink]="['/login/viewApproval/viewinvoices', item.id]" 
+                                    <a [routerLink]="['/login/payments/viewinvoices', item.id]" 
                                     (click)="$event.preventDefault(); openInvoice(item.id)"
                                     style="cursor: pointer; text-decoration: underline; color: #007bff; transition: color 0.3s;" 
                                     (mouseenter)="onMouseEnter($event)" 
@@ -106,7 +106,7 @@
                         @for (item of invoices; track $index) {
                             <tr>
                                 <td class="project">
-                                    <a [routerLink]="['/login/viewApproval/viewinvoices', item.id]" 
+                                    <a [routerLink]="['/login/payments/viewinvoices', item.id]" 
                                     (click)="$event.preventDefault(); openInvoice(item.id)"
                                     style="cursor: pointer; text-decoration: underline; color: #007bff; transition: color 0.3s;" 
                                     (mouseenter)="onMouseEnter($event)" 
@@ -178,7 +178,7 @@
                         @for (item of expenses; track $index) {
                             <tr>
                                 <td class="project">
-                                    <a [routerLink]="['/login/viewApproval/viewinvoices', item.id]" 
+                                    <a [routerLink]="['/login/payments/viewinvoices', item.id]" 
                                     (click)="$event.preventDefault(); openInvoice(item.id)"
                                     style="cursor: pointer; text-decoration: underline; color: #007bff; transition: color 0.3s;" 
                                     (mouseenter)="onMouseEnter($event)" 

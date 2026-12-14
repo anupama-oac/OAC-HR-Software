@@ -125,7 +125,7 @@ export class MatrixTableComponent implements OnInit, OnDestroy{
   }
 
   openInvoice(id: number){
-    this.router.navigateByUrl('/login/viewApproval/viewinvoices/' + id);
+    this.router.navigateByUrl('/login/payments/viewinvoices/' + id);
   }
 
   onMouseEnter(event: MouseEvent): void {

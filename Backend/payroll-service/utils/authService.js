@@ -11,6 +11,11 @@ function getAuthHeader(incomingToken) {
   return `Bearer ${token}`;
 }
 
+function getNotificationUrl() {
+  const base = AUTH_SERVICE_URL.replace(/\/api\/auth\/?$/, '').replace(/\/$/, '');
+  return `${base}/api/notifications/create`;
+}
+
 const authService = {
   async getAllActiveUsers(token) {
     try {
@@ -41,6 +46,27 @@ const authService = {
       console.error(`Payroll Service: Error fetching user ${id}:`, err.message);
       return null;
     }
+  },
+
+  async createNotification({ id, me, route, token }) {
+    if (!id || !me || !route) {
+      throw new Error('Notification user ID, message, and route are required.');
+    }
+
+    const response = await fetch(getNotificationUrl(), {
+      method: 'POST',
+      headers: {
+        Authorization: getAuthHeader(token),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ userId: id, message: me, route })
+    });
+
+    if (!response.ok) {
+      throw new Error(`Auth Service notification request failed with status ${response.status}.`);
+    }
+
+    return response.json();
   }
 };
 
