@@ -11,7 +11,7 @@ const allowedOrigins = [
   'https://oacnew.aerohr.in',
   'https://oac.aerohr.in',
   'http://localhost:4200',
-  'http://localhost:3000',
+  'http://localhost:4000',
   process.env.FRONTEND_URL
 ].filter(Boolean);
 
