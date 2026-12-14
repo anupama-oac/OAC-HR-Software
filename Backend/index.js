@@ -2,10 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { createProxyMiddleware } = require('http-proxy-middleware');
-const { initScheduler: initMonthlyBackupScheduler } = require('./scheduler/backupTask');
 
 const app = express();
-initMonthlyBackupScheduler();
 
 const allowedOrigins = [
   'https://oacnew.aerohr.in',
