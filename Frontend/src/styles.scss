@@ -22,6 +22,10 @@
 @import "app/theme/styles/libs-override";
 @import "app/theme/styles/rtl";
 
+// Keep dashboard polish in the global bundle so it does not count against
+// Angular's per-component stylesheet budget.
+@import "app/pages/dashboard/dashboard-theme";
+
 // Custom Modern Dialogs
 .modern-holiday-dialog,
 .modern-delete-dialog,

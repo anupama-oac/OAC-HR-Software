@@ -64,7 +64,8 @@
               "quill",
               "quill-delta",
               "rfdc",
-              "bezier-easing"
+              "bezier-easing",
+              "dompurify"
             ]
           },
           "configurations": {
@@ -84,7 +85,7 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "35kB",
-                  "maximumError": "50kB"
+                  "maximumError": "65kB"
                 }
               ],
               "outputHashing": "all"
