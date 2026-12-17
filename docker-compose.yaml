@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-oac_softwares}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: oac_auth_db
     ports:
       - "${HOST_DB_PORT:-5442}:5432"
@@ -28,7 +28,7 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${DB_USER:-oac_softwares}
-      PGPASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - ./docker/ensure-databases.sh:/ensure-databases.sh:ro
     entrypoint: ["sh", "/ensure-databases.sh"]
@@ -40,6 +40,8 @@ services:
       context: ./Backend/auth-service
       dockerfile: Dockerfile
     container_name: oac-auth-service
+    env_file:
+      - ./Backend/auth-service/.env
     restart: unless-stopped
     ports:
       - "4001:4001"
@@ -52,9 +54,17 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-oac_softwares}
-      DB_PASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: oac_auth_db
-      JWT_SECRET: ${JWT_SECRET:-s1@e2c3r4e5t6}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      LEEDS_DB_HOST: ${LEEDS_DB_HOST:-}
+      LEEDS_DB_PORT: ${LEEDS_DB_PORT:-5432}
+      LEEDS_DB_NAME: ${LEEDS_DB_NAME:-leeds_payment_auth_db}
+      LEEDS_DB_USER: ${LEEDS_DB_USER:-}
+      LEEDS_DB_PASSWORD: ${LEEDS_DB_PASSWORD:-}
+      LEEDS_DB_SCHEMA: ${LEEDS_DB_SCHEMA:-public}
+      LEEDS_DB_TABLE: ${LEEDS_DB_TABLE:-users}
+      LEEDS_DB_SSL: ${LEEDS_DB_SSL:-false}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
@@ -81,11 +91,11 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-oac_softwares}
-      DB_PASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: oac_leave_db
       AUTH_DB_NAME: oac_auth_db
       AUTH_SERVICE_URL: http://auth-service:4001
-      JWT_SECRET: ${JWT_SECRET:-s1@e2c3r4e5t6}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
@@ -112,11 +122,11 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-oac_softwares}
-      DB_PASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: oac_expense_db
       AUTH_DB_NAME: oac_auth_db
       AUTH_SERVICE_URL: http://auth-service:4001
-      JWT_SECRET: ${JWT_SECRET:-s1@e2c3r4e5t6}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_REGION: ${AWS_REGION:-us-east-1}
@@ -143,10 +153,10 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-oac_softwares}
-      DB_PASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: oac_payroll_db
       AUTH_SERVICE_URL: http://auth-service:4001
-      JWT_SECRET: ${JWT_SECRET:-s1@e2c3r4e5t6}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     networks:
       - oac-network
 
@@ -175,11 +185,11 @@ services:
       LEAVE_SERVICE_URL: http://leave-service:4002
       EXPENSE_SERVICE_URL: http://expense-service:4003
       PAYROLL_SERVICE_URL: http://payroll-service:4004
-      JWT_SECRET: ${JWT_SECRET:-s1@e2c3r4e5t6}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: ${DB_USER:-oac_softwares}
-      DB_PASSWORD: ${DB_PASSWORD:-AWTGBVHYTUOKJK25690}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       AUTH_DB_NAME: oac_auth_db
       LEAVE_DB_NAME: oac_leave_db
       EXPENSE_DB_NAME: oac_expense_db
@@ -215,4 +225,5 @@ volumes:
 
 networks:
   oac-network:
+    name: ${OAC_DOCKER_NETWORK:-oac-network}
     driver: bridge

@@ -61,6 +61,8 @@ export class SidenavComponent implements OnInit , PipeTransform{
 
 user:any
 role: string
+private isSuperAdmin = false;
+private isLeedsWebappSynced = false;
 roleId:number;
 userId :number ;
 userJoinedDate : any;
@@ -92,7 +94,12 @@ users:User;
     this.loginUserSub = this.loginService.getUserById(this.userId).subscribe((res) => {
       this.user = res;
       console.log(this.user);
-
+      const roleName = String(this.user?.userPosition?.designation?.designationName || this.user?.role?.roleName || '').trim().toLowerCase();
+      const tokenUser = JSON.parse(localStorage.getItem('token') || '{}');
+      this.isSuperAdmin = Boolean(tokenUser.isSuperAdmin || this.user?.isSuperAdmin) ||
+        roleName === 'super admin' || roleName === 'super administrator';
+      this.isLeedsWebappSynced = Boolean(this.user?.leedsWebappSynced);
+      console.log('User role:', roleName, 'isSuperAdmin:', this.isSuperAdmin, 'isLeedsWebappSynced:', this.isLeedsWebappSynced);
       if (!this.user.userPosition || !this.user.userPosition.designation) {
         this.invoiceService.getRoleById(this.roleId).subscribe((roleRes) => {
           this.role = roleRes.roleName;
@@ -103,6 +110,7 @@ users:User;
           const desig = this.user.userPosition.designation.designationName;
           const desigLower = (desig || '').toLowerCase().trim();
           this.role = desig;
+          console.log('User designation:', desig, 'Lowercase:', desigLower);
           this.filterMenuItemsByRole(this.role);
           this.loadReportingManagerCompOffReport();
       }
@@ -113,57 +121,9 @@ users:User;
   filterMenuItemsByRole(role: string) {
     const lowerRole = role.toLowerCase();
     const allMenuItems = this.menuService.getVerticalMenuItems();
-    if (lowerRole === 'administrator'){
+    if (lowerRole === 'super admin' || role === 'HR & ADMINISTRATION MANAGER' || (role || '').toLowerCase().trim() === 'hr & administration manager' || (role || '').toLowerCase().trim() === 'hr & admin manager') {
       this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
-        (item.title === 'Proforma' && !item.parentId) ||
-        (item.title === 'View' && item.parentId === 5)||
-        (item.title === 'Reports' && !item.parentId) ||
-        (item.title === 'Proforma' && item.parentId === 21) ||
-        (item.title === 'View' && item.parentId === 22) ||
-        (item.title === 'Excel' && item.parentId === 22) ||
-
-        (item.title === 'Expense' && item.parentId === 21)||
-        (item.title === 'View' && item.parentId === 24) ||
-        (item.title === 'Excel' && item.parentId === 24)
-
-      );
-    } else if (lowerRole === 'hr admin') {
-      this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
-        (item.title === 'Employee' && !item.parentId) ||
-        (item.title === 'Directory' && item.parentId === 3) ||
-        (item.title === 'Confirmation' && item.parentId === 3)||
-
-        (item.title === 'Payroll' && !item.parentId) ||
-        (item.title === 'Advance Salary' && item.parentId === 13) ||
-        (item.title === 'Month End' && item.parentId === 13) ||
-        (item.title === 'Payslip' && item.parentId === 13) ||
-        // (item.title === 'Process Payslip' && item.parentId === 13) ||
-
-        (item.title === 'Expense' && !item.parentId) ||
-        (item.title === 'Add' && item.parentId === 26) ||
-        (item.title === 'View' && item.parentId === 26)||
-
-        (item.title === 'Leave' && !item.parentId) ||
-        (item.title === 'View' && item.parentId === 8) ||
-        (item.title === 'View Requests' && item.parentId === 8) ||
-        (item.title === 'Calendar' && item.parentId === 8) ||
-        item.title === 'Comp-Off Report' ||
-
-        (item.title === 'User Leave' && item.parentId === 8) ||
-        (item.title === 'Emergency' && item.parentId === 8)||
-
-        (item.title === 'Reports' && !item.parentId) ||
-        (item.title === 'Leave Report' && item.parentId === 21)||
-        (item.title === 'Leave Report Calendar' && item.parentId === 21)||
-        (item.title === 'YTD' && item.parentId === 21)
-
-
-      );
-    } else if (lowerRole === 'super admin' || role === 'HR & ADMINISTRATION MANAGER' || (role || '').toLowerCase().trim() === 'hr & administration manager' || (role || '').toLowerCase().trim() === 'hr & admin manager') {
-      this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
+        item.title === 'Dashboard' || item.title === 'LeedsWebapp' ||
         (item.title === 'Employee' && !item.parentId) ||
         (item.title === 'Directory' && item.parentId === 3) ||
         (item.title === 'Confirmation' && item.parentId === 3) ||
@@ -193,9 +153,7 @@ users:User;
 
         (item.title === 'Expense' && item.parentId === 21)||
         (item.title === 'View' && item.parentId === 24) ||
-        (item.title === 'Excel' && item.parentId === 24)||
-
-        (item.title === 'YTD' && item.parentId === 21)
+        (item.title === 'Excel' && item.parentId === 24)
         // (item.title === 'Leave Report' && item.parentId === 21)
         // || 
         // item.title === 'KPI'
@@ -241,7 +199,7 @@ users:User;
       (role || '').toLowerCase().trim().includes('operation manager')
     ) {
       this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
+        item.title === 'Dashboard' || item.title === 'LeedsWebapp' ||
         (item.title === 'Expense' && !item.parentId) ||
         (item.title === 'Add' && item.parentId === 26) ||
         (item.title === 'View' && item.parentId === 26) ||
@@ -256,7 +214,7 @@ users:User;
       );
     } else if ( role === 'Accountant' ) {
       this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
+        item.title === 'Dashboard' || item.title === 'LeedsWebapp' ||
         (item.title === 'Proforma' && !item.parentId) ||
         (item.title === 'View' && item.parentId === 5) ||
         (item.title === 'Excel' && item.parentId === 5) ||
@@ -288,9 +246,9 @@ users:User;
         // (item.title === 'Pay Details' && item.parentId === 13)
 
       );
-    } else if ( role === 'HR & Admin Assistant' ) {
+    } else if ( role === 'ADMIN EXECUTIVE' ) {
       this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
+        item.title === 'Dashboard' || item.title === 'LeedsWebapp' ||
         (item.title === 'Employee' && !item.parentId) ||
         (item.title === 'Directory' && item.parentId === 3) ||
         (item.title === 'Confirmation' && item.parentId === 3)||
@@ -299,19 +257,23 @@ users:User;
         (item.title === 'View Requests' && item.parentId === 8) ||
         (item.title === 'Calendar' && item.parentId === 8) ||
 
+        (item.title === 'Expense' && !item.parentId) ||
+        (item.title === 'Add' && item.parentId === 26) ||
+        (item.title === 'View' && item.parentId === 26) ||
+        (item.title === 'Petty Cash' && item.parentId === 26) ||
+        
         (item.title === 'User Leave' && item.parentId === 8) ||
         (item.title === 'Emergency' && item.parentId === 8)||
 
         (item.title === 'Reports' && !item.parentId) ||
         (item.title === 'Leave Report' && item.parentId === 21)||
         (item.title === 'Leave Report Calendar' && item.parentId === 21)||
-        item.title === 'Comp-Off Report' ||
-        (item.title === 'YTD' && item.parentId === 21)
+        item.title === 'Comp-Off Report' 
 
       );
     } else if ( role === 'Sales Executive' || role === 'Key Account Manager' || role === 'Manager' || role === 'Team Lead') {
       this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
+        item.title === 'Dashboard' || item.title === 'LeedsWebapp' || 
         (item.title === 'Proforma' && !item.parentId) ||
         (item.title === 'View' && item.parentId === 5)||
         (item.title === 'Add' && item.parentId === 5) ||
@@ -331,13 +293,13 @@ users:User;
     }
     else if (role === 'Employee') {
       this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard'
+        item.title === 'Dashboard' || item.title === 'LeedsWebapp'
       );
     }
 
     else {
       this.filteredMenuItems = allMenuItems.filter(item =>
-        item.title === 'Dashboard' ||
+        item.title === 'Dashboard' || item.title === 'LeedsWebapp' ||
 
         (item.title === 'Payroll' && !item.parentId) ||
         (item.title === 'Advance Salary' && item.parentId === 13) ||
@@ -355,6 +317,15 @@ users:User;
 
 
       )};
+    this.applyLeedsWebappVisibility();
+  }
+
+  private applyLeedsWebappVisibility(): void {
+    console.log(this.isSuperAdmin, this.isLeedsWebappSynced);
+    
+    if (!this.isSuperAdmin && !this.isLeedsWebappSynced) {
+      this.filteredMenuItems = this.filteredMenuItems.filter(item => item.title !== 'LeedsWebapp');
+    }
   }
 
   private loadReportingManagerCompOffReport(): void {

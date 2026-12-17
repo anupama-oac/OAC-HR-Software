@@ -12,17 +12,13 @@ import { CalendarView, CalendarEvent, CalendarModule } from 'angular-calendar';
 import { isSameMonth, isSameDay, startOfDay } from 'date-fns';
 import { Subject, Subscription } from 'rxjs';
 const colors: any = {
-  red: {
-    primary: '#ad2121',
-    secondary: '#FAE3E3'
+  requested: {
+    primary: '#d97706',
+    secondary: '#fef3c7'
   },
-  blue: {
-    primary: '#1e90ff',
-    secondary: '#D1E8FF'
-  },
-  yellow: {
-    primary: '#e3bc08',
-    secondary: '#FDF1BA'
+  approved: {
+    primary: '#059669',
+    secondary: '#d1fae5'
   }
 };
 @Component({
@@ -59,13 +55,16 @@ export class LeaveCalendarComponent {
     this.getLeaveSub = this.leaveService.getLeaves().subscribe(
       (res) => {
         if (res) {
-          this.leaves = res.filter((leave: any) => leave.status === 'Approved' || leave.status === 'AdminApproved');
+          console.log(res);
+          
+          this.leaves = res.filter((leave: any) => {
+            const status = String(leave.status || '').trim().toLowerCase();
+            return ['requested', 'pending', 'approved', 'adminapproved', 'penalty'].includes(status);
+          });
           this.events = this.mapLeavesToCalendarEvents(this.leaves);
         }
       },
-      (error) => {
-        this.snackBar.open('Failed to load leave data', '', { duration: 3000 });
-      }
+      () => this.snackBar.open('Failed to load leave data', '', { duration: 3000 })
     );
   }
 
@@ -81,14 +80,23 @@ export class LeaveCalendarComponent {
   }
 
   mapLeavesToCalendarEvents(leaves: any[]): CalendarEvent[] {
-    return leaves.map(leave => ({
-      id: leave.id,
-      user: leave.user.name, // Assuming leave.user.name contains the user's name
-      title: `${leave.user.name}: ${leave.leaveType.leaveTypeName} - Reason: ${leave.notes}`, // Concatenating the notes with the user's name
-      start: startOfDay(new Date(leave.startDate)), // Assuming leave.startDate is a date string
-      end: startOfDay(new Date(leave.endDate)), // Assuming leave.endDate is a date string
-      // Add other necessary properties for CalendarEvent
-    }));
+    return leaves.map(leave => {
+      const status = String(leave.status || '').trim().toLowerCase();
+      const approved = status === 'approved' || status === 'adminapproved';
+      const employeeName = leave.user?.name || 'Employee';
+      const leaveType = leave.leaveType?.leaveTypeName || 'Leave';
+      const statusLabel = approved ? 'Approved' : 'Requested';
+      const reason = String(leave.notes || '').trim();
+
+      return {
+        id: leave.id,
+        title: `${employeeName} · ${leaveType} · ${statusLabel}${reason ? ` · ${reason}` : ''}`,
+        start: startOfDay(new Date(leave.startDate)),
+        end: startOfDay(new Date(leave.endDate)),
+        color: approved ? colors.approved : colors.requested,
+        meta: { status: statusLabel, employeeName, leaveType, reason }
+      };
+    });
   }
 
 

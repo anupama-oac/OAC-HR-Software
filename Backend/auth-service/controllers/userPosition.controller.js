@@ -1,4 +1,28 @@
 const { UserPosition, Designation, Team } = require('../models');
+const User = require('../models/user');
+const { addEmployeeToLeedsWebapp, isEmployeeSyncedToLeedsWebapp } = require('../utils/leedsWebappSync');
+
+async function syncDesignationToLeeds(userId, designationId) {
+  if (!userId || !designationId) return;
+  try {
+    const user = await User.findByPk(userId);
+    if (!user) return;
+    const position = await UserPosition.findOne({ where: { userId } });
+    if (!await isEmployeeSyncedToLeedsWebapp({
+      ...user.toJSON(),
+      officialMailId: position?.officialMailId
+    })) return;
+    const result = await addEmployeeToLeedsWebapp({
+      ...user.toJSON(),
+      officialMailId: position?.officialMailId,
+      designationId,
+      designationName: (await Designation.findByPk(designationId))?.designationName
+    });
+    console.info(`LeedsWebapp designation sync for AeroHR user ${userId}: ${result.status}`);
+  } catch (error) {
+    console.error('LeedsWebapp designation sync failed:', error.message);
+  }
+}
 
 function sanitizePositionPayload(body) {
   const payload = { ...body };
@@ -32,6 +56,7 @@ exports.add = async (req, res) => {
     } else {
       position = await UserPosition.create(payload);
     }
+    if ('designationId' in payload) await syncDesignationToLeeds(userId, payload.designationId);
     return res.status(200).json(position);
   } catch (error) {
     console.error('Error adding position details:', error);
@@ -72,6 +97,7 @@ exports.update = async (req, res) => {
       return res.status(200).json(position);
     }
     await position.update(payload);
+    if ('designationId' in payload) await syncDesignationToLeeds(position.userId, payload.designationId);
     return res.status(200).json(position);
   } catch (error) {
     console.error('Error updating position details:', error);
@@ -91,6 +117,7 @@ exports.updateRole = async (req, res) => {
       return res.status(404).json({ message: 'Position not found' });
     }
     await position.update(payload);
+    if ('designationId' in payload) await syncDesignationToLeeds(position.userId, payload.designationId);
     return res.status(200).json(position);
   } catch (error) {
     return res.status(500).json({ message: error.message });

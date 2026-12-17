@@ -15,17 +15,20 @@
 
     <div class="toolbar-right-group">
       <!-- Create Announcement Button -->
-      <button
-        mat-flat-button
-        color="primary"
-        class="btn-new-announcement"
-        (click)="openDialog(null)"
-        matTooltip="Create and post a new announcement"
-        matTooltipPosition="below"
-        aria-label="Post Announcement">
-        <mat-icon>add_alert</mat-icon>
-        <span class="btn-text">New Announcement</span>
-      </button>
+  
+      @if (canCreateAnnouncement) {
+        <button
+          mat-flat-button
+          color="primary"
+          class="btn-new-announcement"
+          (click)="openDialog(null)"
+          matTooltip="Create and post a new announcement"
+          matTooltipPosition="below"
+          aria-label="Post Announcement">
+          <mat-icon>add_alert</mat-icon>
+          <span class="btn-text">New Announcement</span>
+        </button>
+      }
 
       <!-- Refresh Button -->
       <button
@@ -216,7 +219,7 @@
             <mat-icon>restart_alt</mat-icon>
             <span>Reset Filters</span>
           </button>
-        } @else {
+        } @else if(canCreateAnnouncement) {
           <button
             mat-flat-button
             color="primary"
@@ -267,7 +270,7 @@
             <!-- Action Buttons: Dismiss, Restore, and Admin Delete -->
             <div class="card-action-buttons">
               <!-- Dismiss Option -->
-              @if (item.dismissible !== false && !isDismissed(item.id)) {
+              @if (item.dismissible !== false && !isDismissed(item.id) && canCreateAnnouncement) {
                 <button
                   mat-button
                   class="btn-card-dismiss"
@@ -295,7 +298,7 @@
               }
 
               <!-- Admin Actions -->
-              @if (roleName === 'HR Admin' || roleName === 'Super Admin' || canManage) {
+              @if (roleName === 'HR Admin' || roleName === 'Super Admin' || canCreateAnnouncement) {
                 <button
                   mat-icon-button
                   class="btn-delete-announcement"

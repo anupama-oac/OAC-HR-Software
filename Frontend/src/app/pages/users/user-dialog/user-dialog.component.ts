@@ -34,6 +34,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Clipboard, ClipboardModule } from '@angular/cdk/clipboard';
 import { environment } from '../../../../environments/environment';
 
@@ -45,7 +46,7 @@ import { environment } from '../../../../environments/environment';
     MatNativeDateModule, MatRadioModule, MatDialogModule, MatButtonModule, MatToolbarModule, MatProgressSpinnerModule,
     PersonalDetailsComponent, UserPositionComponent, StatuatoryInfoComponent, UserAccountComponent, UserDocumentsComponent, MatCardModule,
     MatOptionModule, MatSelectModule, CommonModule, MatAutocompleteModule, UserNomineeComponent, UserSalaryComponent, FormsModule,
-    MatTooltipModule, MatDividerModule, ClipboardModule],
+    MatTooltipModule, MatDividerModule, MatCheckboxModule, ClipboardModule],
   templateUrl: './user-dialog.component.html',
   styleUrl: './user-dialog.component.scss'
 })
@@ -86,7 +87,8 @@ export class UserDialogComponent implements OnInit, OnDestroy {
     password: [ '', Validators.compose([Validators.required, Validators.minLength(4)]) ],
     roleName: [],
     teamId: <any>[  ],
-    officialMailId: [ '', Validators.compose([Validators.required, Validators.email]) ]
+    officialMailId: [ '', Validators.compose([Validators.required, Validators.email]) ],
+    includeInLeedsWebapp: [false]
   })
 
   // Function to update validators for officialMailId
@@ -134,7 +136,8 @@ export class UserDialogComponent implements OnInit, OnDestroy {
       phoneNumber: user.phoneNumber,
       email: user.email,
       password: user.password,
-      teamId: user.teamId
+      teamId: user.teamId,
+      includeInLeedsWebapp: Boolean((user as any).leedsWebappSynced)
     })
     // this.patch(user.role)
   }
@@ -206,8 +209,8 @@ export class UserDialogComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     if(this.editStatus){
       this.submit = this.userService.updateUser(this.id, this.form.getRawValue()).subscribe({
-        next: () => {
-          this.snackBar.open("User updated successfully...", "", { duration: 3000 });
+        next: (res) => {
+          this.showLeedsSyncResult(res, 'Employee updated successfully.');
           this.isLoading = false;
         },
         error: (err) => {
@@ -230,7 +233,9 @@ export class UserDialogComponent implements OnInit, OnDestroy {
           this.dataToPass = { id: res?.id, empNo: this.invNo, name: res?.name, updateStatus: this.editStatus };
           this.isFormSubmitted = true;
           this.formSubmitted = false;
-          this.snackBar.open("User added successfully...", "", { duration: 3000 });
+          console.log(res);
+          
+          this.showLeedsSyncResult(res, 'Employee added successfully.');
           this.selectedTabIndex = 1;
           this.scrollToTop();
           setTimeout(() => this.initCurrentTab(), 100);
@@ -242,6 +247,26 @@ export class UserDialogComponent implements OnInit, OnDestroy {
         }
       });
     }
+  }
+
+  private showLeedsSyncResult(response: any, successMessage: string): void {
+    if (response?.leedsSync?.status === 'failed') {
+      this.snackBar.open(
+        `${successMessage} LeedsWebapp sync failed. Edit the employee and select the sync option to retry.`,
+        'Close',
+        { duration: 7000 }
+      );
+      return;
+    }
+    if (response?.leedsSync?.status === 'synced' || response?.leedsSync?.status === 'updated') {
+      this.snackBar.open(`${successMessage} LeedsWebapp record ${response.leedsSync.status}.`, '', { duration: 4000 });
+      return;
+    }
+    if (response?.leedsSync?.status === 'already_exists') {
+      this.snackBar.open(`${successMessage} A matching LeedsWebapp account already exists.`, '', { duration: 5000 });
+      return;
+    }
+    this.snackBar.open(successMessage, '', { duration: 3000 });
   }
 
   scrollToTop(): void {

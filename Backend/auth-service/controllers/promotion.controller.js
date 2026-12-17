@@ -1,5 +1,6 @@
 const axios = require('axios');
 const { Promotion, UserPosition, Designation, User } = require('../models');
+const { addEmployeeToLeedsWebapp, isEmployeeSyncedToLeedsWebapp } = require('../utils/leedsWebappSync');
 
 exports.applyPromotion = async (req, res) => {
   try {
@@ -30,6 +31,26 @@ exports.applyPromotion = async (req, res) => {
       await currentPosition.update({ designationId });
     } else {
       await UserPosition.create({ userId, designationId });
+    }
+
+    try {
+      const user = await User.findByPk(userId);
+      const position = await UserPosition.findOne({ where: { userId } });
+      const designation = await Designation.findByPk(designationId);
+      if (user && await isEmployeeSyncedToLeedsWebapp({
+        ...user.toJSON(),
+        officialMailId: position?.officialMailId
+      })) {
+        const leedsSync = await addEmployeeToLeedsWebapp({
+          ...user.toJSON(),
+          officialMailId: position?.officialMailId,
+          designationId,
+          designationName: designation?.designationName
+        });
+        console.info(`LeedsWebapp designation sync for AeroHR user ${userId}: ${leedsSync.status}`);
+      }
+    } catch (syncError) {
+      console.error('LeedsWebapp designation sync failed:', syncError.message);
     }
 
     // Sync elevated salary with payroll-service

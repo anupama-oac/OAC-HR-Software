@@ -18,7 +18,7 @@
         </div>
       </div>
       <p class="hero-subtitle">
-        @if (roleName === "HR & ADMINISTRATION MANAGER" || roleName === 'SUPER ADMIN') {
+        @if (roleName === "HR & ADMINISTRATION MANAGER" || roleName === 'SUPER ADMIN' || roleName === 'Super Admin') {
           Welcome to your HR workspace. Here is a real-time summary of your workforce, pending requests, and upcoming company events.
         } @else {
           Welcome to your personal workspace. Track your leave balances, upcoming holidays, and company notices.
@@ -46,88 +46,10 @@
           <mat-icon>refresh</mat-icon>
           <span>Refresh</span>
         </button>
+
       </div>
     </div>
   </div>
-  @if (currentTab === 'overview') {
-    <div class="dashboard-panel-card shortcuts-panel">
-      <div class="panel-header">
-        <div class="panel-title-group">
-          <div class="panel-icon-badge badge-slate">
-            <mat-icon>apps</mat-icon>
-          </div>
-          <div>
-            <h3 class="panel-title">{{ isHrOrSuperAdmin ? 'Quick HR Services' : (isFinanceRole ? 'Quick Finance Services' : (isOperationsRole ? 'Quick Operations Services' : (isSalesRole ? 'Quick Sales Services' : (isTeamLeadRole ? 'Quick Team Services' : 'Quick Shortcuts')))) }}</h3>
-            <p class="panel-subtitle">Frequently accessed organizational modules</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel-body">
-        <div class="shortcuts-grid">
-          <button type="button" class="shortcut-tile shortcut-blue" (click)="navigateTo('/login/leave')">
-            <div class="shortcut-icon-box box-blue">
-              <mat-icon>event_available</mat-icon>
-            </div>
-            <span class="shortcut-title">Leave Portal</span>
-            <span class="shortcut-hint">Apply & track leaves</span>
-          </button>
-
-          @if (isHrOrSuperAdmin) {
-            <button type="button" class="shortcut-tile shortcut-emerald" (click)="navigateTo('/login/payroll/month-end')">
-              <div class="shortcut-icon-box box-emerald">
-                <mat-icon>payments</mat-icon>
-              </div>
-              <span class="shortcut-title">Month End</span>
-              <span class="shortcut-hint">Salary processing</span>
-            </button>
-          }
-
-          <button type="button" class="shortcut-tile shortcut-purple" (click)="navigateTo('/login/payroll/payslip')">
-            <div class="shortcut-icon-box box-purple">
-              <mat-icon>receipt</mat-icon>
-            </div>
-            <span class="shortcut-title">{{ isHrOrSuperAdmin ? 'Payslip Central' : 'My Payslips' }}</span>
-            <span class="shortcut-hint">View monthly statements</span>
-          </button>
-
-          <button type="button" class="shortcut-tile shortcut-amber" (click)="navigateTo('/login/users')">
-            <div class="shortcut-icon-box box-amber">
-              <mat-icon>auto_stories</mat-icon>
-            </div>
-            <span class="shortcut-title">Directory</span>
-            <span class="shortcut-hint">Colleagues & staff</span>
-          </button>
-
-          @if (!isHrOrSuperAdmin) {
-            <button type="button" class="shortcut-tile shortcut-lime" (click)="navigateTo('/login/leave/leave-calendar')">
-              <div class="shortcut-icon-box box-lime">
-                <mat-icon>beach_access</mat-icon>
-              </div>
-              <span class="shortcut-title">Holidays</span>
-              <span class="shortcut-hint">Calendar view</span>
-            </button>
-          }
-
-          <button type="button" class="shortcut-tile shortcut-teal" (click)="navigateTo('/login/payroll/advance-salary')">
-            <div class="shortcut-icon-box box-teal">
-              <mat-icon>credit_card</mat-icon>
-            </div>
-            <span class="shortcut-title">Advance Salary</span>
-            <span class="shortcut-hint">Loan & advances</span>
-          </button>
-
-          <button type="button" class="shortcut-tile shortcut-rose" (click)="navigateTo('/login/announcements')">
-            <div class="shortcut-icon-box box-rose">
-              <mat-icon>campaign</mat-icon>
-            </div>
-            <span class="shortcut-title">Announcements</span>
-            <span class="shortcut-hint">Company broadcasts</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  }
   <!-- VIEW: Primary HR Overview Dashboard -->
   @if (currentTab === 'overview') {
     <!-- Row 1: Executive KPI Metric Cards -->
@@ -510,6 +432,87 @@
           </div>
         }
 
+        <!-- Quick Services, placed above expense approvals -->
+        @if (currentTab === 'overview' && isHrOrSuperAdmin) {
+          <div class="dashboard-panel-card shortcuts-panel">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <div class="panel-icon-badge badge-slate">
+            <mat-icon>apps</mat-icon>
+          </div>
+          <div>
+            <h3 class="panel-title">{{ isHrOrSuperAdmin ? 'Quick HR Services' : (isFinanceRole ? 'Quick Finance Services' : (isOperationsRole ? 'Quick Operations Services' : (isSalesRole ? 'Quick Sales Services' : (isTeamLeadRole ? 'Quick Team Services' : 'Quick Shortcuts')))) }}</h3>
+            <p class="panel-subtitle">Frequently accessed organizational modules</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="shortcuts-grid">
+          <button type="button" class="shortcut-tile shortcut-blue" (click)="navigateTo('/login/leave')">
+            <div class="shortcut-icon-box box-blue">
+              <mat-icon>event_available</mat-icon>
+            </div>
+            <span class="shortcut-title">Leave Portal</span>
+            <span class="shortcut-hint">Apply & track leaves</span>
+          </button>
+
+          @if (isHrOrSuperAdmin) {
+            <button type="button" class="shortcut-tile shortcut-emerald" (click)="navigateTo('/login/payroll/month-end')">
+              <div class="shortcut-icon-box box-emerald">
+                <mat-icon>payments</mat-icon>
+              </div>
+              <span class="shortcut-title">Month End</span>
+              <span class="shortcut-hint">Salary processing</span>
+            </button>
+          }
+
+          <button type="button" class="shortcut-tile shortcut-purple" (click)="navigateTo('/login/payroll/payslip')">
+            <div class="shortcut-icon-box box-purple">
+              <mat-icon>receipt</mat-icon>
+            </div>
+            <span class="shortcut-title">{{ isHrOrSuperAdmin ? 'Payslip Central' : 'My Payslips' }}</span>
+            <span class="shortcut-hint">View monthly statements</span>
+          </button>
+
+          <button type="button" class="shortcut-tile shortcut-amber" (click)="navigateTo('/login/users')">
+            <div class="shortcut-icon-box box-amber">
+              <mat-icon>auto_stories</mat-icon>
+            </div>
+            <span class="shortcut-title">Directory</span>
+            <span class="shortcut-hint">Colleagues & staff</span>
+          </button>
+
+          @if (!isHrOrSuperAdmin) {
+            <button type="button" class="shortcut-tile shortcut-lime" (click)="navigateTo('/login/leave/leave-calendar')">
+              <div class="shortcut-icon-box box-lime">
+                <mat-icon>beach_access</mat-icon>
+              </div>
+              <span class="shortcut-title">Holidays</span>
+              <span class="shortcut-hint">Calendar view</span>
+            </button>
+          }
+
+          <button type="button" class="shortcut-tile shortcut-teal" (click)="navigateTo('/login/payroll/advance-salary')">
+            <div class="shortcut-icon-box box-teal">
+              <mat-icon>credit_card</mat-icon>
+            </div>
+            <span class="shortcut-title">Advance Salary</span>
+            <span class="shortcut-hint">Loan & advances</span>
+          </button>
+
+          <button type="button" class="shortcut-tile shortcut-rose" (click)="navigateTo('/login/announcements')">
+            <div class="shortcut-icon-box box-rose">
+              <mat-icon>campaign</mat-icon>
+            </div>
+            <span class="shortcut-title">Announcements</span>
+            <span class="shortcut-hint">Company broadcasts</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
         <!-- Card: Expenses Awaiting Approval & Disbursement (Finance Manager, Operations Manager & Super Admin only) -->
         @if (canApproveExpenses) {
           <div class="dashboard-panel-card finance-expenses-panel">
@@ -885,7 +888,8 @@
       <!-- RIGHT WIDGET COLUMN (Celebrations, Confirmations, Shortcuts) -->
       <div class="side-widgets-column">
         <!-- Widget 1: Celebrations Hub (HR / Super Admin only) -->
-        @if (isHrOrSuperAdmin || roleName === 'GRAPHIC DESIGNER') {
+         <!--  || roleName === 'GRAPHIC DESIGNER' -->
+        @if (isHrOrSuperAdmin || roleName === 'ADMIN EXECUTIVE') {
           <div class="dashboard-panel-card celebrations-panel">
             <div class="celebration-panel-header">
               <div class="celebration-title-row">

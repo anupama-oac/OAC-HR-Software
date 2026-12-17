@@ -727,6 +727,16 @@
       .field-col {
         min-width: 0;
 
+        &.leeds-sync-option {
+          padding: 8px 0;
+
+          .field-help {
+            margin: 2px 0 0 32px;
+            color: #64748b;
+            font-size: 12px;
+          }
+        }
+
         &.col-span-2 {
           grid-column: span 2;
 

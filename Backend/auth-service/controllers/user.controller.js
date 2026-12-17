@@ -21,11 +21,10 @@ const UserQualification = require('../models/userQualification');
 const { sendEmail } = require('../utils/emailService');
 const config = require('../utils/config');
 const { assign } = require('nodemailer/lib/shared');
+const { addEmployeeToLeedsWebapp, removeEmployeeFromLeedsWebapp, isEmployeeSyncedToLeedsWebapp } = require('../utils/leedsWebappSync');
 
 exports.addUser = async (req, res) => {
-
   const { name, email, phoneNumber, password, status, userImage, url, empNo, director, officialMailId } = req.body;
-
   try {
     if (typeof syncAllPostgresSequences === 'function') {
       await syncAllPostgresSequences();
@@ -89,7 +88,20 @@ exports.addUser = async (req, res) => {
     }
 
     
-    res.send(user)
+    let leedsSync = { status: 'not_requested' };
+    if (req.body.includeInLeedsWebapp === true) {
+      try {
+        leedsSync = await addEmployeeToLeedsWebapp({
+          ...user.toJSON(),
+          officialMailId
+        });
+      } catch (syncError) {
+        console.error('LeedsWebapp employee sync failed:', syncError.message);
+        leedsSync = { status: 'failed' };
+      }
+    }
+
+    res.status(201).send({ ...user.toJSON(), leedsSync });
   } catch (error) {
     res.send(error.message);
   }
@@ -210,8 +222,6 @@ exports.UserSearchName = async (req, res) => {
   }
 }
 
-
-
 exports.updateStatus = async (req, res) => {
   try {
     let status = req.body.status;
@@ -238,7 +248,7 @@ exports.UserFindOne = async (req, res) => {
         { 
           model: UserPosition, 
           as: 'userPosition',
-          attributes: ['designationId', 'department', 'location'],
+          attributes: ['designationId', 'department', 'location', 'officialMailId'],
           include: [
             { 
               model: Designation, 
@@ -269,7 +279,17 @@ exports.UserFindOne = async (req, res) => {
       return res.status(404).send({ message: "User not found" });
     }
 
-    res.status(200).send(user);
+    let leedsWebappSynced = false;
+    try {
+      leedsWebappSynced = await isEmployeeSyncedToLeedsWebapp({
+        ...user.toJSON(),
+        officialMailId: user.userPosition?.officialMailId
+      });
+    } catch (syncLookupError) {
+      console.error('Could not check LeedsWebapp sync status:', syncLookupError.message);
+    }
+
+    res.status(200).send({ ...user.toJSON(), leedsWebappSynced });
   } catch (error) {
     console.error("UserFindOne Error:", error);
     res.status(500).send({ message: error.message });
@@ -281,13 +301,43 @@ exports.UpdateUser = async(req,res)=>{
   const { name, email, phoneNumber, url, empNo} = req.body;
   try {
     let result = await User.findByPk(req.params.id);
+    if (!result) return res.status(404).send({ message: 'User not found' });
     result.name = name;
     result.email = email;
     result.phoneNumber = phoneNumber;
     result.url = url;
     result.empNo = empNo;
     await result.save();
-    res.send(result);
+
+    let leedsSync = { status: 'not_requested' };
+    if (req.body.includeInLeedsWebapp === true) {
+      try {
+        const position = await UserPosition.findOne({ where: { userId: result.id } });
+        leedsSync = await addEmployeeToLeedsWebapp({
+          ...result.toJSON(),
+          officialMailId: position?.officialMailId,
+          designationName: position?.designationId
+            ? (await Designation.findByPk(position.designationId))?.designationName
+            : undefined
+        });
+      } catch (syncError) {
+        console.error('LeedsWebapp employee sync failed:', syncError.message);
+        leedsSync = { status: 'failed' };
+      }
+    } else if (req.body.includeInLeedsWebapp === false) {
+      try {
+        const position = await UserPosition.findOne({ where: { userId: result.id } });
+        leedsSync = await removeEmployeeFromLeedsWebapp({
+          ...result.toJSON(),
+          officialMailId: position?.officialMailId
+        });
+      } catch (syncError) {
+        console.error('LeedsWebapp employee removal failed:', syncError.message);
+        leedsSync = { status: 'failed' };
+      }
+    }
+
+    res.send({ ...result.toJSON(), leedsSync });
   } catch (error) {
     res.send(error.message);
   }

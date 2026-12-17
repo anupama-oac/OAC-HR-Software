@@ -4,12 +4,15 @@ const UserController = require('../controllers/user.controller');
 const authController = require('../controllers/auth.controller');
 const { authenticateToken } = require('../middlewares/auth');
 const userController = require('../controllers/user.controller');
+const ssoController = require('../controllers/sso.controller');
 
 const upload = require('../utils/userImageMulter');
 
 
 router.post('/', authController.Login);
 router.patch('/resetpassword/:id', authController.resetPassword);
+router.post('/sso/ticket', authenticateToken, ssoController.createTicket);
+router.post('/sso/redeem', ssoController.redeemTicket);
 
 router.post(['/add', '/user/add'], authenticateToken, userController.addUser);
 router.get(['/find', '/user/find'], authenticateToken, userController.findAllUsers);
