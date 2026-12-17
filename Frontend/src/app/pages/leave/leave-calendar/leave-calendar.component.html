@@ -1,66 +1,104 @@
-<div fxLayout="row wrap">
-  <div fxFlex="100" class="p-2">
-      <mat-card class="block p-0">
+<section class="leave-calendar-page">
+  <mat-card class="calendar-shell">
+    <header class="calendar-toolbar">
+      <div class="calendar-heading">
+        <div class="calendar-heading-icon"><mat-icon>event_available</mat-icon></div>
+        <div>
+          <h1>Leave Calendar</h1>
+          <p>Track requested and approved time off</p>
+        </div>
+      </div>
 
-          <div class="calendar-head">
-              <div fxLayout="row" fxLayout.xs="column" fxLayoutAlign="space-between center" class="w-100">
-                  <div class="">
-                      <button mat-icon-button mwlCalendarPreviousView [view]="view" [(viewDate)]="viewDate" class="default-contrast">
-                          <mat-icon>{{ settings.rtl ? 'chevron_right' : 'chevron_left' }}</mat-icon>
-                      </button>
-                      <button mat-icon-button mwlCalendarToday [(viewDate)]="viewDate" class="default-contrast">
-                          <mat-icon>today</mat-icon>
-                      </button>
-                      <button mat-icon-button mwlCalendarNextView [view]="view" [(viewDate)]="viewDate" class="default-contrast">
-                          <mat-icon>{{ settings.rtl ? 'chevron_left' : 'chevron_right' }}</mat-icon>
-                      </button>
-                  </div>
-                  <h2>{{ viewDate | calendarDate:(view + 'ViewTitle'):'en' }}</h2>
-                  <div class="">
-                      <button mat-icon-button (click)="view = 'month'" class="default-contrast">
-                          <mat-icon>view_comfy</mat-icon>
-                      </button>
-                      <button mat-icon-button (click)="view = 'week'" class="default-contrast">
-                          <mat-icon>view_week</mat-icon>
-                      </button>
-                      <button mat-icon-button (click)="view = 'day'" class="default-contrast">
-                          <mat-icon>view_day</mat-icon>
-                      </button>
-                      <button mat-icon-button (click)="openScheduleDialog(null)" class="default-contrast">
-                          <mat-icon>add</mat-icon>
-                      </button>
-                  </div>
-              </div>
+      <div class="calendar-navigation" aria-label="Calendar navigation">
+        <button mat-icon-button mwlCalendarPreviousView [view]="view" [(viewDate)]="viewDate" aria-label="Previous period">
+          <mat-icon>{{ settings?.rtl ? 'chevron_right' : 'chevron_left' }}</mat-icon>
+        </button>
+        <button mat-stroked-button mwlCalendarToday [(viewDate)]="viewDate" class="today-button">
+          <mat-icon>today</mat-icon><span>Today</span>
+        </button>
+        <button mat-icon-button mwlCalendarNextView [view]="view" [(viewDate)]="viewDate" aria-label="Next period">
+          <mat-icon>{{ settings?.rtl ? 'chevron_left' : 'chevron_right' }}</mat-icon>
+        </button>
+      </div>
+
+      <div class="calendar-toolbar-end">
+        <h2>{{ viewDate | calendarDate:(view + 'ViewTitle'):'en' }}</h2>
+        <div class="calendar-actions">
+          <div class="view-switcher" aria-label="Calendar view">
+            <button mat-button type="button" [class.active]="view === 'month'" (click)="view = 'month'">
+              <mat-icon>calendar_view_month</mat-icon><span>Month</span>
+            </button>
+            <button mat-button type="button" [class.active]="view === 'week'" (click)="view = 'week'">
+              <mat-icon>view_week</mat-icon><span>Week</span>
+            </button>
+            <button mat-button type="button" [class.active]="view === 'day'" (click)="view = 'day'">
+              <mat-icon>view_day</mat-icon><span>Day</span>
+            </button>
           </div>
+          <button mat-flat-button color="primary" class="add-leave-button" (click)="openScheduleDialog(null)">
+            <mat-icon>add</mat-icon><span>Add Leave</span>
+          </button>
+        </div>
+      </div>
+    </header>
 
-          <div>
-              @switch (view) {
-                  @case ('month') {
-                      <mwl-calendar-month-view
-                          [viewDate]="viewDate"
-                          [events]="events"
-                          [refresh]="refresh"
-                          [activeDayIsOpen]="activeDayIsOpen"
-                          (dayClicked)="dayClicked($event.day)">
-                      </mwl-calendar-month-view>
-                  }
-                  @case ('week') {
-                      <mwl-calendar-week-view
-                          [viewDate]="viewDate"
-                          [events]="events"
-                          [refresh]="refresh">
-                      </mwl-calendar-week-view>
-                  }
-                  @case ('day') {
-                      <mwl-calendar-day-view
-                          [viewDate]="viewDate"
-                          [events]="events"
-                          [refresh]="refresh">
-                      </mwl-calendar-day-view>
-                  }
-              }
-          </div>
+    <div class="calendar-legend" aria-label="Leave status legend">
+      <span class="legend-label">Leave status</span>
+      <span class="legend-item requested"><span class="legend-dot"></span>Requested</span>
+      <span class="legend-item approved"><span class="legend-dot"></span>Approved</span>
+    </div>
 
-     </mat-card>
-  </div>
-</div>
+    <div class="calendar-content">
+      @switch (view) {
+        @case ('month') {
+          <mwl-calendar-month-view
+            [viewDate]="viewDate"
+            [events]="events"
+            [refresh]="refresh"
+            [activeDayIsOpen]="activeDayIsOpen"
+            [cellTemplate]="monthCell"
+            [eventTitleTemplate]="openDayEventTitle"
+            (dayClicked)="dayClicked($event.day)">
+          </mwl-calendar-month-view>
+        }
+        @case ('week') {
+          <mwl-calendar-week-view [viewDate]="viewDate" [events]="events" [refresh]="refresh"></mwl-calendar-week-view>
+        }
+        @case ('day') {
+          <mwl-calendar-day-view [viewDate]="viewDate" [events]="events" [refresh]="refresh"></mwl-calendar-day-view>
+        }
+      }
+    </div>
+
+    <ng-template #monthCell let-day="day">
+      <div class="custom-month-cell">
+        <div class="custom-month-date" [class.outside-month]="!day.inMonth" [class.today]="day.isToday">
+          {{ day.date | date: 'd' }}
+        </div>
+        <div class="custom-month-events">
+          @for (event of day.events; track event.id) {
+            <div
+              class="custom-month-event"
+              [style.backgroundColor]="event.color?.primary"
+              [title]="event.title">
+              {{ event.meta?.employeeName || event.title }}
+            </div>
+          }
+        </div>
+      </div>
+    </ng-template>
+
+    <ng-template #openDayEventTitle let-event="event">
+      <div class="open-day-event-title">
+        <div class="open-day-event-heading">
+          <strong>{{ event.meta?.employeeName || 'Employee' }}</strong>
+          <span>{{ event.meta?.leaveType || 'Leave' }}</span>
+          <span class="open-day-status">{{ event.meta?.status }}</span>
+        </div>
+        @if (event.meta?.reason) {
+          <p><strong>Reason:</strong> {{ event.meta.reason }}</p>
+        }
+      </div>
+    </ng-template>
+  </mat-card>
+</section>

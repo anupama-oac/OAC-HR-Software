@@ -13,17 +13,22 @@ const allowedOrigins = [
   process.env.FRONTEND_URL
 ].filter(Boolean);
 
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true; // Non-browser clients do not send an Origin header.
+  if (allowedOrigins.includes(origin)) return true;
+
+  try {
+    const { protocol, hostname, port } = new URL(origin);
+    if (protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1')) return true;
+    return protocol === 'https:' && hostname.endsWith('.aerohr.in') && !port;
+  } catch {
+    return false;
+  }
+};
+
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (
-      allowedOrigins.includes(origin) ||
-      /\.aerohr\.in$/.test(origin.replace(/^https?:\/\//, '').split(':')[0]) ||
-      /^http:\/\/localhost(:\d+)?$/.test(origin)
-    ) {
-      return callback(null, true);
-    }
-    return callback(null, true);
+    callback(null, isAllowedOrigin(origin));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

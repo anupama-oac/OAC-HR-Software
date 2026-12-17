@@ -97,7 +97,7 @@ export class ExpenseComponent implements OnInit, OnDestroy {
     const sysRole = (rawUser?.systemRoleName || '').toLowerCase().trim();
     const rawRole = (rawUser?.roleName || '').toLowerCase().trim();
     this.isHrUser = [rLower, dLower, sysRole, rawRole].some(role =>
-      role.includes('hr') || role.includes('human resource')
+      role.includes('hr') || role.includes('human resource') || role === 'admin executive'
     );
 
     const isSuperOrAdmin =

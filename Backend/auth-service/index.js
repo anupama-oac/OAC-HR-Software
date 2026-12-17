@@ -6,6 +6,7 @@ const helmet = require('helmet');
 
 // IMPORTANT: Require models to execute association setup before syncing
 require('./models'); 
+require('./models/ssoTicket');
 
 const { connectDB } = require('./config/database');
 const initializeSystem = require('./models/initializeSystem');

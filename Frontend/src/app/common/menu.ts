@@ -1,8 +1,10 @@
 import { Menu } from "./models/menu.model";
+import { environment } from '../../environments/environment';
 
 export const verticalMenuItems = [
   // Dashboard
   new Menu(1, 'Dashboard', '/login', null, 'dashboard', null, false, 0),
+  new Menu(52, 'LeedsWebapp', null, environment.leedsWebappUrl, 'open_in_new', null, false, 0),
 
   // Core HR
   new Menu(3, 'Employee', '', null, 'person', null, true, 0),

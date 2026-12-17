@@ -10,7 +10,9 @@ export const environment = {
   //  apiUrl: 'https://oac-api.aerohr.in
    apiUrl: 'http://localhost:4000/api',
   faviconPath: 'oac.png',
-  company: ' //oac',
+  company: 'oac',
+  leedsWebappUrl: 'https://leeds.aeroassist.in/',
+  leedsWebappApiUrl: 'http://localhost:3000/api',
   // apiUrl:'https://oacnew-api.aerohr.in/api',
   AWS_BUCKET_NAME: "aerohr-uploads",
   AWS_REGION: "us-east-1",

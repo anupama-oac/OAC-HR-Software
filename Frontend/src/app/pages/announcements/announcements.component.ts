@@ -76,7 +76,8 @@ export class AnnouncementsComponent implements OnInit, OnDestroy {
     if (token) {
       try {
         const user = JSON.parse(token);
-        const roleId = user?.role;
+        const roleId = user?.designationId;
+        
         if (roleId) {
           this.getRoleById(roleId);
         }
@@ -86,16 +87,24 @@ export class AnnouncementsComponent implements OnInit, OnDestroy {
     }
   }
 
+  get canCreateAnnouncement(): boolean {
+    console.log(this.roleName);
+    
+    return (this.roleName || '').toLowerCase().includes('admin');
+  }
+
   get canManage(): boolean {
-    const r = (this.roleName || '').toLowerCase();
-    return r.includes('admin') || r.includes('hr');
+    const role = (this.roleName || '').trim().toLowerCase();
+    return role === 'hr admin' || role === 'super admin' || role === 'hradmin' || role === 'admin executive';
   }
 
   getRoleById(id: number): void {
     this.roleSub?.unsubscribe();
     this.roleSub = this.roleService.getRoleById(id).subscribe({
       next: (res: Role) => {
-        this.roleName = res?.abbreviation || res?.roleName || '';
+        this.roleName = res?.roleName;
+        console.log(this.roleName);
+        
       },
       error: (err) => {
         console.error('Error fetching role:', err);

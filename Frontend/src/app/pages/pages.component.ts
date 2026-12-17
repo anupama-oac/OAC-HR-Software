@@ -122,8 +122,6 @@ export class PagesComponent implements OnInit, OnDestroy {
   private userService = inject(UsersService);
   getUserById(id: number){
     this.userSub = this.userService.getUserById(id).subscribe(res=>{
-      console.log(res);
-      
       if(res.userPosition?.designation?.designationName === 'HR & ADMINISTRATION MANAGER') this.admin = true;
     })
   } 
@@ -134,8 +132,6 @@ export class PagesComponent implements OnInit, OnDestroy {
   getRoleById(id: number){
     this.roleSub = this.roleService.getRoleById(id).subscribe(role => {
       const roleName = role.roleName.toLowerCase(); 
-      console.log(roleName);
-      
       if(roleName === 'hr admin' || roleName ==='super admin') {
         this.admin = true;
       }

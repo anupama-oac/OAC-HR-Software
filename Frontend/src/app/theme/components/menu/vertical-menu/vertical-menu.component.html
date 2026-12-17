@@ -4,7 +4,7 @@
             <a mat-button fxLayout="row" [fxLayoutAlign]="(settings.menuType=='default') ? 'start center' : 'center center'"
                 [routerLink]="[menu.routerLink]" routerLinkActive="active-link" [routerLinkActiveOptions]="{exact:true}"
                 [matTooltip]="menu.title" matTooltipPosition="after" [matTooltipDisabled]="(settings.menuType=='mini') ? 'false' : 'true'"
-                (click)="onClick(menu.id)" [id]="'menu-item-'+menu.id">
+                (click)="onClick(menu.id, $event)" [id]="'menu-item-'+menu.id">
                 <mat-icon class="menu-icon">{{menu.icon}}</mat-icon>
                 <span class="menu-title">{{menu.title}}</span>
             </a>
@@ -13,7 +13,7 @@
             <a mat-button fxLayout="row" [fxLayoutAlign]="(settings.menuType=='default') ? 'start center' : 'center center'"
                 [attr.href]="menu.href || ''" [attr.target]="menu.target || ''"
                 [matTooltip]="menu.title" matTooltipPosition="after" [matTooltipDisabled]="(settings.menuType=='mini') ? 'false' : 'true'"
-                (click)="onClick(menu.id)" [id]="'menu-item-'+menu.id">
+                (click)="onClick(menu.id, $event)" [id]="'menu-item-'+menu.id">
                 <mat-icon class="menu-icon">{{menu.icon}}</mat-icon>
                 <span class="menu-title">{{menu.title}}</span>
             </a>

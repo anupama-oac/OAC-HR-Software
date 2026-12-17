@@ -1671,15 +1671,12 @@ try {
         {
           model: LeaveType, as: 'leaveType',
           attributes: ['id', 'leaveTypeName'],
-        },
-        // {
-        //   model: User, as: 'user',
-        //   attributes: ['name']
-        // }
+        }
       ]
     });
 
-    res.json(leaves);
+    const leavesWithUsers = await populateLeaveUsers(leaves);
+    res.json(leavesWithUsers);
   } catch (error) {
     res.json({ error: error.message });
   }
